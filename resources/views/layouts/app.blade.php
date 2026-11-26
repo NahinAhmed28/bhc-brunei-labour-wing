@@ -30,6 +30,36 @@
             </div>
         </div>
         <nav class="sidebar-navigation" aria-label="Primary navigation">
+            @if(auth()->user()->isPortalUser())
+            <section class="nav-sector" aria-labelledby="portal-sector">
+                <div class="nav-sector-heading" id="portal-sector">
+                    <span class="nav-sector-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
+                    <span><strong>Portal</strong><small>Your submissions</small></span>
+                </div>
+                <div class="nav-sector-links">
+                    <a class="nav-link {{ request()->routeIs('portal.dashboard') ? 'active' : '' }}" href="{{ route('portal.dashboard') }}">
+                        <span class="nav-link-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></span>
+                        <span class="nav-link-copy"><strong>Dashboard</strong><small>Submission overview</small></span>
+                    </a>
+                    <a class="nav-link {{ request()->routeIs('portal.tokens.*') && !request()->routeIs('portal.tokens.create') && !request()->boolean('action_needed') ? 'active' : '' }}" href="{{ route('portal.tokens.index') }}">
+                        <span class="nav-link-icon"><i class="bi bi-ticket-detailed" aria-hidden="true"></i></span>
+                        <span class="nav-link-copy"><strong>My tokens</strong><small>Documents and feedback</small></span>
+                    </a>
+                    <a class="nav-link {{ request()->routeIs('portal.tokens.create') ? 'active' : '' }}" href="{{ route('portal.tokens.create') }}">
+                        <span class="nav-link-icon"><i class="bi bi-plus-circle" aria-hidden="true"></i></span>
+                        <span class="nav-link-copy"><strong>New token</strong><small>Submit demand information</small></span>
+                    </a>
+                    <a class="nav-link {{ request()->routeIs('portal.tokens.index') && request()->boolean('action_needed') ? 'active' : '' }}" href="{{ route('portal.tokens.index', ['action_needed' => 1]) }}">
+                        <span class="nav-link-icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></span>
+                        <span class="nav-link-copy"><strong>Action needed</strong><small>Feedback to address</small></span>
+                    </a>
+                    <a class="nav-link {{ request()->routeIs('portal.password.*') ? 'active' : '' }}" href="{{ route('portal.password.edit') }}">
+                        <span class="nav-link-icon"><i class="bi bi-key" aria-hidden="true"></i></span>
+                        <span class="nav-link-copy"><strong>Change password</strong><small>Account security</small></span>
+                    </a>
+                </div>
+            </section>
+            @else
             <section class="nav-sector" aria-labelledby="operations-sector">
                 <div class="nav-sector-heading" id="operations-sector">
                     <span class="nav-sector-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
@@ -95,6 +125,7 @@
                 </div>
             </section>
             @endif
+            @endif
         </nav>
         <div class="sidebar-foot">
             <span class="sidebar-foot-seal"><i class="bi bi-patch-check" aria-hidden="true"></i></span>
@@ -107,13 +138,16 @@
             <button class="btn sidebar-toggle" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="primary-sidebar" aria-expanded="true">
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
-            <div class="d-none d-lg-block text-secondary small">Visa & worker operations registry</div>
+            <div class="d-none d-lg-block text-secondary small">{{ auth()->user()->isPortalUser() ? 'Agency & company submission portal' : 'Visa & worker operations registry' }}</div>
             <div class="dropdown">
                 <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown">
                     <span class="me-2 rounded-circle bg-success-subtle text-success p-2"><i class="bi bi-person" aria-hidden="true"></i></span>{{ auth()->user()->name }}
                 </button>
                 <div class="dropdown-menu dropdown-menu-end">
                     <div class="px-3 py-2 small text-secondary">{{ auth()->user()->role?->label }}</div>
+                    @if(auth()->user()->isPortalUser())
+                        <a class="dropdown-item" href="{{ route('portal.password.edit') }}"><i class="bi bi-key me-2" aria-hidden="true"></i>Change password</a>
+                    @endif
                     <div class="dropdown-divider"></div>
                     <form method="post" action="{{ route('logout') }}">
                         @csrf
@@ -143,6 +177,7 @@
         </div>
     </main>
 </div>
+@unless(auth()->user()->isPortalUser())
 <div class="modal fade" id="tokenDetailsModal" tabindex="-1" aria-labelledby="tokenDetailsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content" data-token-modal-content>
@@ -151,6 +186,7 @@
         </div>
     </div>
 </div>
+@endunless
 <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ asset('assets/js/app.js') }}"></script>
 

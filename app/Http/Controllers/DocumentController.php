@@ -7,10 +7,12 @@ use App\Models\Document;
 use App\Models\Token;
 use App\Models\Worker;
 use App\Services\AuditService;
+use App\Services\TokenJourneyService;
 use App\Services\WorkerHistoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -82,7 +84,8 @@ class DocumentController extends Controller
     {
         $data = $request->validated();
         $document = DB::transaction(function () use ($data, $request, $token): Document {
-            Token::query()->whereKey($token->getKey())->lockForUpdate()->firstOrFail();
+            $token = Token::query()->whereKey($token->getKey())->lockForUpdate()->firstOrFail();
+            Gate::authorize('uploadDocuments', $token);
 
             if ($data['type'] === 'demand-letter' && $token->documents()
                 ->whereNull('worker_id')
@@ -102,7 +105,7 @@ class DocumentController extends Controller
                 ]);
             }
 
-            return Document::create([
+            $document = Document::create([
                 'token_id' => $token->id,
                 'type' => $data['type'],
                 'collection_key' => (string) Str::uuid(),
@@ -113,8 +116,11 @@ class DocumentController extends Controller
                 'size' => $file->getSize(),
                 'uploaded_by' => $request->user()->id,
             ]);
+            TokenJourneyService::recordDocument($token, $document, $request->user());
+            AuditService::record('upload-document', 'documents', $document);
+
+            return $document;
         });
-        AuditService::record('upload-document', 'documents', $document);
 
         return back()->with('success', ucwords(str_replace('-', ' ', $data['type'])).' uploaded.');
     }
@@ -126,41 +132,34 @@ class DocumentController extends Controller
         $data = $request->validated();
         abort_unless($document->type === $data['type'], 422);
 
-        $collectionKey = $document->collection_key ?? (string) Str::uuid();
+        $newVersion = DB::transaction(function () use ($request, $token, $document, $data): Document {
+            $token = Token::query()->whereKey($token->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('uploadDocuments', $token);
+            $document = $token->documents()->whereNull('worker_id')->findOrFail($document->id);
+            $collectionKey = $document->collection_key ?? (string) Str::uuid();
+            if ($document->collection_key === null) {
+                $token->documents()->whereNull('worker_id')->where('type', $document->type)
+                    ->whereNull('collection_key')->update(['collection_key' => $collectionKey]);
+            }
+            $replaced = $token->documents()->where('collection_key', $collectionKey)->orderByDesc('version')->orderByDesc('id')->first();
+            $version = (Document::withTrashed()->where('token_id', $token->id)->where('collection_key', $collectionKey)->max('version') ?? 0) + 1;
+            $file = $request->file('file');
+            $path = $file->store('documents/tokens/'.$token->id, 'local');
+            if ($path === false) {
+                throw ValidationException::withMessages(['file' => 'The file could not be stored. Try again.']);
+            }
+            $newVersion = Document::create([
+                'token_id' => $token->id, 'type' => $data['type'], 'collection_key' => $collectionKey, 'version' => $version,
+                'original_name' => $file->getClientOriginalName(), 'path' => $path,
+                'mime_type' => $file->getMimeType(), 'size' => $file->getSize(), 'uploaded_by' => $request->user()->id,
+            ]);
+            TokenJourneyService::recordDocument($token, $newVersion, $request->user(), $replaced);
+            AuditService::record('upload-document', 'documents', $newVersion);
 
-        if ($document->collection_key === null) {
-            $token->documents()
-                ->whereNull('worker_id')
-                ->where('type', $document->type)
-                ->whereNull('collection_key')
-                ->update(['collection_key' => $collectionKey]);
-        }
+            return $newVersion;
+        });
 
-        $file = $request->file('file');
-        $path = $file->store('documents/tokens/'.$token->id, 'local');
-
-        if ($path === false) {
-            return back()->withErrors(['file' => 'The file could not be stored. Try again.']);
-        }
-
-        $version = ($token->documents()
-            ->where('collection_key', $collectionKey)
-            ->max('version') ?? 0) + 1;
-
-        $newVersion = Document::create([
-            'token_id' => $token->id,
-            'type' => $data['type'],
-            'collection_key' => $collectionKey,
-            'version' => $version,
-            'original_name' => $file->getClientOriginalName(),
-            'path' => $path,
-            'mime_type' => $file->getMimeType(),
-            'size' => $file->getSize(),
-            'uploaded_by' => $request->user()->id,
-        ]);
-        AuditService::record('upload-document', 'documents', $newVersion);
-
-        return back()->with('success', ucwords(str_replace('-', ' ', $data['type'])).' updated to version '.$version.'.');
+        return back()->with('success', ucwords(str_replace('-', ' ', $data['type'])).' updated to version '.$newVersion->version.'.');
     }
 
     public function download(Document $document)

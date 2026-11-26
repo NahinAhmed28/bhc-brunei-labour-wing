@@ -37,6 +37,8 @@ class CompanyController extends Controller
 
     public function edit(Company $company)
     {
+        $company->load('portalUser');
+
         return view('masters.form', ['item' => $company, 'type' => 'companies', 'title' => 'Edit company']);
     }
 

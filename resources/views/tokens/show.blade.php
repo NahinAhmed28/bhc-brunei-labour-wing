@@ -8,6 +8,7 @@
             <a class="small text-decoration-none" href="{{ route('tokens.index') }}"><i class="bi bi-arrow-left me-1"></i>Token Submissions</a>
             <div class="page-eyebrow mt-3">Token record</div>
             <h1 class="page-title">{{ $token->token_number }}</h1>
+            @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
             <p class="page-lead mb-0">{{ $token->company->name }} &middot; {{ $token->agency->name }}</p>
         </div>
         <div class="d-flex gap-2">
@@ -74,6 +75,13 @@
         </div>
 
         <div class="col-xl-4">
+            @include('tokens.partials.feedback')
+            @if($token->isPortalSubmission() || $token->activities->isNotEmpty())
+                <div class="card mb-4">
+                    <div class="card-header bg-white p-4"><h2 class="section-title mb-0">Full Token History</h2></div>
+                    <div class="card-body p-4">@include('tokens.partials.timeline', ['portal' => false])</div>
+                </div>
+            @else
             <div class="card mb-4">
                 <div class="card-header bg-white p-4"><h2 class="section-title mb-0">File Transfer History</h2></div>
                 <div class="card-body p-4">
@@ -101,6 +109,7 @@
                 </div>
             </div>
 
+            @endif
             @if(auth()->user()->isSuperAdmin() && $token->file_status !== 'cancelled')
                 <div class="card border-danger-subtle">
                     <div class="card-body">

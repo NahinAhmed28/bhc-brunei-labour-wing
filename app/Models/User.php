@@ -6,21 +6,80 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role_id', 'is_active', 'last_login_at'])]
+#[Fillable(['name', 'email', 'password', 'role_id', 'is_active', 'last_login_at', 'agency_id', 'company_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public function role()
+    public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    public function agency(): BelongsTo
+    {
+        return $this->belongsTo(Agency::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasAnyRole('super-admin', 'administrator');
+    }
+
+    public function isAgency(): bool
+    {
+        return $this->hasAnyRole('agency');
+    }
+
+    public function isCompany(): bool
+    {
+        return $this->hasAnyRole('company');
+    }
+
+    public function isPortalUser(): bool
+    {
+        return $this->isAgency() || $this->isCompany();
+    }
+
+    public function canAccessPortal(): bool
+    {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        if ($this->isAgency()) {
+            return $this->agency_id !== null && $this->company_id === null
+                && $this->agency()->where('is_active', true)->exists();
+        }
+
+        if ($this->isCompany()) {
+            return $this->company_id !== null && $this->agency_id === null
+                && $this->company()->where('is_active', true)->exists();
+        }
+
+        return false;
+    }
+
+    #[Scope]
+    protected function staff(Builder $query): Builder
+    {
+        return $query->whereNull('agency_id')->whereNull('company_id')
+            ->whereDoesntHave('role', fn (Builder $roles) => $roles->whereIn('name', ['agency', 'company']));
     }
 
     public function heldTokens(): HasMany

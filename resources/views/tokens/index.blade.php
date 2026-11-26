@@ -96,6 +96,7 @@
         </p>
     </div>
     @if(auth()->user()->hasAnyRole('super-admin', 'administrator'))
+        <a class="btn btn-outline-primary" href="{{ route('tokens.index', ['to_receive' => 1]) }}">Submissions to receive <span class="badge text-bg-light">{{ number_format($toReceiveCount) }}</span></a>
         <a class="btn btn-primary" href="{{ route('tokens.create') }}">
             <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Create Token
         </a>

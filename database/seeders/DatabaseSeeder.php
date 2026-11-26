@@ -24,7 +24,7 @@ class DatabaseSeeder extends Seeder
             Permission::firstOrCreate(['name' => $name], ['label' => ucwords(str_replace('-', ' ', $name))] + $rolesAndPermissionsSeededAt);
         }
         $roles = [];
-        foreach (['super-admin' => 'Super Administrator', 'administrator' => 'Administrator', 'data-entry' => 'Data Entry Operator', 'viewer' => 'Viewer / Auditor'] as $name => $label) {
+        foreach (['super-admin' => 'Super Administrator', 'administrator' => 'Administrator', 'data-entry' => 'Data Entry Operator', 'viewer' => 'Viewer / Auditor', 'agency' => 'Agency', 'company' => 'Company'] as $name => $label) {
             $roles[$name] = Role::firstOrCreate(['name' => $name], ['label' => $label] + $rolesAndPermissionsSeededAt);
         }
         $roles['super-admin']->permissions()->sync(Permission::pluck('id'));

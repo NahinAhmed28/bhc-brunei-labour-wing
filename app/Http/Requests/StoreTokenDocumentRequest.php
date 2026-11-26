@@ -9,7 +9,7 @@ class StoreTokenDocumentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasAnyRole('super-admin', 'administrator') ?? false;
+        return $this->user()?->can('uploadDocuments', $this->route('token')) ?? false;
     }
 
     public function rules(): array

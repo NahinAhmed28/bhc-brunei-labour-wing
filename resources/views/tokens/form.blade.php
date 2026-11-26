@@ -9,6 +9,7 @@
         </a>
         <div class="page-eyebrow mt-3">{{ $token->exists ? $token->token_number : 'New controlled record' }}</div>
         <h1 class="page-title">{{ $token->exists ? 'Edit Token Submission' : 'Create Token' }}</h1>
+        @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
         <p class="page-lead mb-0">Protected company, agency and demand values can only be changed by a Super Administrator and require a reason.</p>
     </div>
     @if($token->exists)
@@ -289,6 +290,7 @@
 </form>
 
 @if($token->exists)
+    @include('tokens.partials.feedback')
     <div class="card mb-4">
         <div class="card-header bg-white p-4">
             <div class="d-flex align-items-center justify-content-between gap-3">
@@ -378,6 +380,12 @@
         </div>
     </div>
 
+    @if($token->isPortalSubmission() || $token->activities->isNotEmpty())
+        <div class="card mb-4">
+            <div class="card-header bg-white p-4"><h2 class="section-title mb-0">Full Token History</h2></div>
+            <div class="card-body p-4">@include('tokens.partials.timeline', ['portal' => false])</div>
+        </div>
+    @else
     <div class="card">
         <div class="card-header bg-white p-4">
             <h2 class="section-title mb-0">File Transfer History</h2>
@@ -398,6 +406,7 @@
             </div>
         </div>
     </div>
+    @endif
 @endif
 
 @push('scripts')

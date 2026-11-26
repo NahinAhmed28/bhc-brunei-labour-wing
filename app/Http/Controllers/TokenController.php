@@ -7,10 +7,12 @@ use App\Models\Agency;
 use App\Models\Company;
 use App\Models\Token;
 use App\Models\TokenCategory;
-use App\Models\TokenStatusHistory;
 use App\Models\TokenTransferHistory;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\TokenJourneyService;
+use App\Services\TokenTimelineService;
+use App\TokenActivityEvent;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +22,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class TokenController extends Controller
 {
@@ -33,11 +36,11 @@ class TokenController extends Controller
             'to_date' => 'nullable|date_format:Y-m-d'.($r->filled('from_date') ? '|after_or_equal:from_date' : ''),
         ]);
 
-        $tokens = Token::with(['company', 'agency', 'category', 'currentHolder.role'])->withCount('workers')->when($r->q, function ($q, $v) {
+        $tokens = Token::with(['company', 'agency', 'category', 'currentHolder.role', 'creator.role'])->withExists(['activities as has_portal_resubmission' => fn (Builder $activities): Builder => $activities->where('event', TokenActivityEvent::Resubmitted)])->withCount('workers')->when($r->q, function ($q, $v) {
             $q->where(function ($s) use ($v) {
                 $s->where('token_number', 'like', "%$v%")->orWhere('bhc_number', 'like', "%$v%")->orWhereHas('company', fn ($x) => $x->where('name', 'like', "%$v%"))->orWhereHas('agency', fn ($x) => $x->where('name', 'like', "%$v%"));
             });
-        })->when($r->company_id, fn ($q, $v) => $q->where('company_id', $v))->when($r->agency_id, fn ($q, $v) => $q->where('agency_id', $v))->when($r->company_name, fn ($q, $v) => $q->whereHas('company', fn ($companyQuery) => $companyQuery->where('name', 'like', "%$v%")))->when($r->agency_name, fn ($q, $v) => $q->whereHas('agency', fn ($agencyQuery) => $agencyQuery->where('name', 'like', "%$v%")))->when($r->category_id, fn ($q, $v) => $q->where('token_category_id', $v))->when($r->filled('holder_id'), fn ($q) => $q->onDeskOf($r->integer('holder_id')))->when($r->boesl_status, fn ($q, $v) => $q->where('boesl_status', $v))->when($r->bhc_status === 'pending', fn ($q) => $q->whereNull('bhc_number'))->when($r->bhc_status === 'assigned', fn ($q) => $q->whereNotNull('bhc_number'))->when($r->created === 'today', fn ($q) => $q->whereDate('created_at', today()))->when($r->pre_selected !== null && $r->pre_selected !== '', fn ($q) => $q->where('pre_selected', $r->boolean('pre_selected')))
+        })->when($r->company_id, fn ($q, $v) => $q->where('company_id', $v))->when($r->agency_id, fn ($q, $v) => $q->where('agency_id', $v))->when($r->company_name, fn ($q, $v) => $q->whereHas('company', fn ($companyQuery) => $companyQuery->where('name', 'like', "%$v%")))->when($r->agency_name, fn ($q, $v) => $q->whereHas('agency', fn ($agencyQuery) => $agencyQuery->where('name', 'like', "%$v%")))->when($r->category_id, fn ($q, $v) => $q->where('token_category_id', $v))->when($r->filled('holder_id'), fn ($q) => $q->onDeskOf($r->integer('holder_id')))->when($r->boesl_status, fn ($q, $v) => $q->where('boesl_status', $v))->when($r->bhc_status === 'pending', fn ($q) => $q->whereNull('bhc_number'))->when($r->bhc_status === 'assigned', fn ($q) => $q->whereNotNull('bhc_number'))->when($r->created === 'today', fn ($q) => $q->whereDate('created_at', today()))->when($r->boolean('to_receive'), fn ($q) => $q->waitingForReceipt())->when($r->pre_selected !== null && $r->pre_selected !== '', fn ($q) => $q->where('pre_selected', $r->boolean('pre_selected')))
             ->when($r->filled('created_by'), fn (Builder $query): Builder => $query->where('created_by', $r->integer('created_by')))
             ->when($r->filled('bhc_number'), fn (Builder $query): Builder => $query->where('bhc_number', 'like', '%'.$r->input('bhc_number').'%'))
             ->when($r->filled('from_date'), fn (Builder $query): Builder => $query->whereDate('received_on', '>=', $r->input('from_date')))
@@ -51,7 +54,7 @@ class TokenController extends Controller
             ]);
         }
 
-        return view('tokens.index', ['tokens' => $tokens, 'preSelectedCount' => Token::where('pre_selected', true)->count(), 'companies' => Company::orderBy('name')->get(), 'agencies' => Agency::orderBy('name')->get(), 'categories' => TokenCategory::orderBy('name')->get(), 'users' => User::orderBy('name')->get(['id', 'name'])]);
+        return view('tokens.index', ['tokens' => $tokens, 'toReceiveCount' => Token::waitingForReceipt()->count(), 'preSelectedCount' => Token::where('pre_selected', true)->count(), 'companies' => Company::orderBy('name')->get(), 'agencies' => Agency::orderBy('name')->get(), 'categories' => TokenCategory::orderBy('name')->get(), 'users' => User::orderBy('name')->get(['id', 'name'])]);
     }
 
     public function create(Request $request)
@@ -106,9 +109,14 @@ class TokenController extends Controller
 
     public function show(Token $token)
     {
-        $token->load(['company', 'agency', 'category', 'currentHolder.role', 'creator', 'workers', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy', 'documents']);
+        $token->load(['company', 'agency', 'category', 'currentHolder.role', 'creator.role', 'workers', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy', 'documents']);
 
-        return view('tokens.show', compact('token'));
+        $timeline = TokenTimelineService::forToken($token);
+        if (auth()->user()->isAdmin()) {
+            $token->load('feedback.creator', 'feedback.resolver');
+        }
+
+        return view('tokens.show', compact('token', 'timeline'));
     }
 
     public function modal(Token $token)
@@ -118,7 +126,7 @@ class TokenController extends Controller
             'agency',
             'category',
             'currentHolder.role',
-            'creator',
+            'creator.role',
             'updater',
             'workers',
             'transferHistories.previousHolder',
@@ -134,7 +142,9 @@ class TokenController extends Controller
 
         $tokenDocuments = $this->latestTokenDocumentCollections($token->documents);
 
-        return view('tokens.modal', compact('token', 'tokenDocuments'));
+        $timeline = TokenTimelineService::forToken($token);
+
+        return view('tokens.modal', compact('token', 'tokenDocuments', 'timeline'));
     }
 
     public function workersModal(Token $token): View
@@ -150,7 +160,7 @@ class TokenController extends Controller
 
     public function edit(Token $token)
     {
-        $token->load(['transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy']);
+        $token->load(['creator.role', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy']);
         $tokenDocuments = $this->latestTokenDocumentCollections($token->documents()
             ->whereNull('worker_id')
             ->whereIn('type', ['confirmation-letter', 'demand-letter'])
@@ -158,11 +168,17 @@ class TokenController extends Controller
             ->orderByDesc('id')
             ->get());
 
-        return view('tokens.form', $this->formData($token) + compact('tokenDocuments'));
+        $timeline = TokenTimelineService::forToken($token);
+        $token->load('feedback.creator', 'feedback.resolver');
+
+        return view('tokens.form', $this->formData($token) + compact('tokenDocuments', 'timeline'));
     }
 
     public function update(TokenRequest $r, Token $token)
     {
+        if ($r->filled('current_holder_id') && User::find($r->integer('current_holder_id'))?->isPortalUser()) {
+            return back()->withErrors(['current_holder_id' => 'Choose an active staff member as the file holder.'])->withInput();
+        }
         $data = $r->safe()->except(['change_reason', 'status_note']);
         $statusNote = trim((string) $r->validated('status_note')) ?: null;
         // A cancelled token keeps its status; it is changed only by the Cancel action.
@@ -199,10 +215,22 @@ class TokenController extends Controller
 
         $data['pre_selected'] = $category->isDemandLetterSubmission() && $r->boolean('pre_selected');
 
-        $old = $token->toArray();
-        DB::transaction(function () use ($r, $token, $data, $old, $changeReason, $statusNote) {
+        DB::transaction(function () use ($r, $token, $data, $changeReason, $statusNote, $protected) {
+            $token = Token::query()->lockForUpdate()->findOrFail($token->id);
+            $old = $token->toArray();
+            if ($token->file_status === 'cancelled' || $token->cancelled_at !== null) {
+                unset($data['file_status']);
+            }
+            if ($r->user()->isSuperAdmin() && ! $r->filled('change_reason')) {
+                foreach ($protected as $field) {
+                    if (array_key_exists($field, $data) && (string) $token->$field !== (string) $data[$field]) {
+                        throw ValidationException::withMessages(['change_reason' => 'A reason is required when protected token fields change.']);
+                    }
+                }
+            }
             $previousHolder = $token->current_holder_id;
             $token->update($data + ['updated_by' => $r->user()->id]);
+            TokenJourneyService::recordFieldChanges($token, $old, $r->user(), $changeReason);
             $this->recordStatusChanges($token, $old, $r->user()->id, $statusNote);
             if ((string) $previousHolder !== (string) $token->current_holder_id) {
                 TokenTransferHistory::create(['token_id' => $token->id, 'previous_holder_id' => $previousHolder, 'new_holder_id' => $token->current_holder_id, 'transferred_by' => $r->user()->id, 'transferred_at' => now(), 'remarks' => $changeReason]);
@@ -244,14 +272,7 @@ class TokenController extends Controller
     /** A row in the token's status history for each status (Send to BOESL, token status) that changed. */
     private function recordStatusChanges(Token $token, array $old, int $userId, ?string $note): void
     {
-        foreach (['boesl_status', 'file_status'] as $field) {
-            if (($old[$field] ?? null) !== $token->$field) {
-                TokenStatusHistory::create([
-                    'token_id' => $token->id, 'field' => $field, 'previous_value' => $old[$field] ?? null,
-                    'new_value' => $token->$field, 'note' => $field === 'file_status' ? $note : null, 'changed_by' => $userId,
-                ]);
-            }
-        }
+        TokenJourneyService::recordStatusChanges($token, $old, $userId, $note);
     }
 
     private function formData(Token $token): array
@@ -264,20 +285,12 @@ class TokenController extends Controller
             ->orderBy('display_order')
             ->get();
 
-        return ['token' => $token, 'companies' => Company::where('is_active', true)->orderBy('name')->get(), 'agencies' => Agency::where('is_active', true)->orderBy('name')->get(), 'categories' => $categories, 'users' => User::with('role')->where('is_active', true)->orderBy('name')->get()];
+        return ['token' => $token, 'companies' => Company::where('is_active', true)->orderBy('name')->get(), 'agencies' => Agency::where('is_active', true)->orderBy('name')->get(), 'categories' => $categories, 'users' => User::staff()->with('role')->where('is_active', true)->orderBy('name')->get()];
     }
 
     private function randomNumber(TokenCategory $category): string
     {
-        $prefix = (string) Str::of($category->code)
-            ->upper()
-            ->replaceMatches('/[^A-Z0-9]+/', '');
-
-        do {
-            $tokenNumber = ($prefix !== '' ? $prefix : 'TOKEN').'-'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
-        } while (Token::withTrashed()->where('token_number', $tokenNumber)->exists());
-
-        return $tokenNumber;
+        return Token::randomNumber($category);
     }
 
     private function latestTokenDocumentCollections(Collection $documents): Collection

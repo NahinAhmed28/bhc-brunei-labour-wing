@@ -15,6 +15,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | {app/Http/Requests/MasterDataRequest.php,app/Models/Company.php,app/Models/Agency.php,tests/Feature/MasterDataContactReuseTest.php} | .ai/rules/models-feature.md |
 | app/Http/Controllers/DashboardController.php,app/Models/User.php,resources/views/dashboard.blade.php | .ai/rules/models-views.md |
 | {app/Http/Requests/TokenRequest.php,app/Http/Controllers/TokenController.php,app/Models/Token.php,app/Models/TokenCategory.php,database/migrations/**,database/seeders/TokenSeeder.php,resources/views/tokens/**,resources/views/pdf/token.blade.php,tests/Feature/TokenControllerTest.php} | .ai/rules/pdf-feature.md |
+| {app/Http/Controllers/Portal*,app/Http/Requests/Portal*,app/Policies/TokenPolicy.php,app/Services/Token*Service.php,resources/views/portal/**} | .ai/rules/portal.md |
 | {app/Http/Controllers/TokenController.php,app/Http/Requests/TokenRequest.php,database/migrations/**,database/seeders/TokenSeeder.php,tests/Feature/TokenControllerTest.php} | .ai/rules/seeders-feature.md |
 | {app,resources,routes,tests,database/seeders}/** | .ai/rules/seeders.md |
 | {app/Http/Controllers/TokenCategoryController.php,app/Http/Requests/TokenCategoryRequest.php,resources/views/layouts/app.blade.php,resources/views/token-categories/**,routes/web.php} | .ai/rules/token-categories.md |

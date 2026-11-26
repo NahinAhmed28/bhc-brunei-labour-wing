@@ -2,6 +2,7 @@
     <div>
         <div class="page-eyebrow">Token dossier</div>
         <h2 class="modal-title" id="tokenDetailsModalLabel">{{ $token->token_number }}</h2>
+        @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
         <p class="mb-0">{{ $token->company->name }} · {{ $token->agency->name }}</p>
     </div>
     <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close token details"></button>
@@ -105,6 +106,10 @@
             </section>
 
             <section class="token-modal-section">
+                @if($token->isPortalSubmission() || $token->activities->isNotEmpty())
+                    <h3 class="token-modal-section-title">Full token history</h3>
+                    @include('tokens.partials.timeline', ['portal' => false])
+                @else
                 <h3 class="token-modal-section-title">Status history</h3>
                 @include('tokens.partials.status-history', ['itemClass' => 'token-history-item', 'marker' => true])
             </section>
@@ -123,6 +128,7 @@
                 @empty
                     <p class="text-secondary mb-0">No file transfer has been recorded.</p>
                 @endforelse
+                @endif
             </section>
 
             <section class="token-modal-section">

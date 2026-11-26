@@ -18,7 +18,7 @@ class UserController extends Controller
 
     public function create()
     {
-        return view('users.form', ['user' => new User, 'roles' => Role::orderBy('label')->get()]);
+        return view('users.form', ['user' => new User, 'roles' => Role::whereNotIn('name', ['agency', 'company'])->orderBy('label')->get()]);
     }
 
     public function store(Request $r)
@@ -32,11 +32,16 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        return view('users.form', ['user' => $user, 'roles' => Role::orderBy('label')->get()]);
+        if ($user->isPortalUser()) {
+            return redirect()->route($user->isAgency() ? 'agencies.edit' : 'companies.edit', $user->agency_id ?? $user->company_id);
+        }
+
+        return view('users.form', ['user' => $user, 'roles' => Role::whereNotIn('name', ['agency', 'company'])->orderBy('label')->get()]);
     }
 
     public function update(Request $r, User $user)
     {
+        abort_if($user->isPortalUser(), 403);
         $data = $this->validateUser($r, $user);
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
@@ -66,6 +71,6 @@ class UserController extends Controller
 
     private function validateUser(Request $r, ?User $user = null): array
     {
-        return $r->validate(['name' => 'required|max:255', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)], 'role_id' => 'required|exists:roles,id', 'password' => [$user ? 'nullable' : 'required', 'string', 'min:10', 'confirmed'], 'is_active' => 'nullable|boolean']);
+        return $r->validate(['name' => 'required|max:255', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)], 'role_id' => ['required', Rule::exists('roles', 'id')->whereNotIn('name', ['agency', 'company'])], 'password' => [$user ? 'nullable' : 'required', 'string', 'min:10', 'confirmed'], 'is_active' => 'nullable|boolean']);
     }
 }

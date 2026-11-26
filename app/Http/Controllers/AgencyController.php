@@ -37,6 +37,8 @@ class AgencyController extends Controller
 
     public function edit(Agency $agency)
     {
+        $agency->load('portalUser');
+
         return view('masters.form', ['item' => $agency, 'type' => 'agencies', 'title' => 'Edit agency']);
     }
 

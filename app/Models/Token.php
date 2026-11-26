@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\TokenActivityEvent;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class Token extends Model
 {
@@ -52,6 +54,84 @@ class Token extends Model
         return $this->hasMany(TokenStatusHistory::class)->latest('id');
     }
 
+    public function activities(): HasMany
+    {
+        return $this->hasMany(TokenActivity::class);
+    }
+
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(TokenFeedback::class)->orderBy('round');
+    }
+
+    public function openFeedback(): HasMany
+    {
+        return $this->feedback()->whereNull('resolved_at');
+    }
+
+    #[Scope]
+    protected function visibleToPortal(Builder $query, User $user): void
+    {
+        if ($user->isAgency() && $user->agency_id) {
+            $query->where('agency_id', $user->agency_id);
+        } elseif ($user->isCompany() && $user->company_id) {
+            $query->where('company_id', $user->company_id);
+        } else {
+            $query->whereRaw('0 = 1');
+        }
+    }
+
+    public function isPortalLocked(): bool
+    {
+        return $this->accepted_at !== null || $this->file_status === 'approved'
+            || $this->cancelled_at !== null || $this->file_status === 'cancelled';
+    }
+
+    public function isPortalSubmission(): bool
+    {
+        return $this->submitted_via === 'portal';
+    }
+
+    #[Scope]
+    protected function waitingForReceipt(Builder $query): void
+    {
+        $query->whereNull('received_at')->where(function (Builder $waiting): void {
+            $waiting->where('submitted_via', 'portal')->orWhere(function (Builder $resubmitted): void {
+                $resubmitted->whereNull('current_holder_id')->whereHas('activities', fn (Builder $activities): Builder => $activities->where('event', TokenActivityEvent::Resubmitted));
+            });
+        });
+    }
+
+    public function isAwaitingReceipt(): bool
+    {
+        if ($this->received_at !== null) {
+            return false;
+        }
+
+        return $this->isPortalSubmission() || ($this->current_holder_id === null
+            && (array_key_exists('has_portal_resubmission', $this->getAttributes())
+                ? (bool) $this->has_portal_resubmission
+                : ($this->relationLoaded('activities')
+                ? $this->activities->contains('event', TokenActivityEvent::Resubmitted)
+                : $this->activities()->where('event', TokenActivityEvent::Resubmitted)->exists())));
+    }
+
+    public function portalSubmitterLabel(): string
+    {
+        return $this->creator?->isCompany() ? 'company' : 'agency';
+    }
+
+    public static function randomNumber(TokenCategory $category): string
+    {
+        $prefix = (string) Str::of($category->code)->upper()->replaceMatches('/[^A-Z0-9]+/', '');
+
+        do {
+            $tokenNumber = ($prefix !== '' ? $prefix : 'TOKEN').'-'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+        } while (self::withTrashed()->where('token_number', $tokenNumber)->exists());
+
+        return $tokenNumber;
+    }
+
     protected function casts(): array
     {
         return [
@@ -61,6 +141,8 @@ class Token extends Model
             'pre_selected' => 'boolean',
             'site_visit_required' => 'boolean',
             'cancelled_at' => 'datetime',
+            'received_at' => 'datetime',
+            'accepted_at' => 'datetime',
             'amount' => 'decimal:2',
             'required_visa_attestation' => 'integer',
             'required_worker_changes' => 'integer',

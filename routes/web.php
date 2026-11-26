@@ -7,9 +7,14 @@ use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ConfigurationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\PortalAccountController;
+use App\Http\Controllers\PortalDocumentController;
+use App\Http\Controllers\PortalPasswordController;
+use App\Http\Controllers\PortalTokenController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TokenCategoryController;
 use App\Http\Controllers\TokenController;
+use App\Http\Controllers\TokenFeedbackController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkerController;
 use Illuminate\Support\Facades\Route;
@@ -19,10 +24,29 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
 });
 Route::middleware('auth')->group(function () {
+    Route::prefix('portal')->name('portal.')->middleware('role:agency,company')->group(function () {
+        Route::get('/', [PortalTokenController::class, 'dashboard'])->name('dashboard');
+        Route::get('/password', [PortalPasswordController::class, 'edit'])->name('password.edit');
+        Route::put('/password', [PortalPasswordController::class, 'update'])->name('password.update');
+        Route::resource('tokens', PortalTokenController::class)->except('destroy');
+        Route::post('/tokens/{token}/resubmit', [PortalTokenController::class, 'resubmit'])->name('tokens.resubmit')->can('resubmit', 'token');
+        Route::post('/tokens/{token}/documents', [DocumentController::class, 'storeToken'])->name('tokens.documents.store')->can('uploadDocuments', 'token');
+        Route::put('/tokens/{token}/documents/{document}', [DocumentController::class, 'updateToken'])->name('tokens.documents.update')->can('uploadDocuments', 'token');
+        Route::get('/tokens/{token}/documents/{document}', [PortalDocumentController::class, 'download'])->name('tokens.documents.download');
+        Route::get('/tokens/{token}/documents/{document}/preview', [PortalDocumentController::class, 'preview'])->name('tokens.documents.preview');
+    });
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::resource('companies', CompanyController::class)->except('show')->middleware('role:super-admin,administrator');
     Route::resource('agencies', AgencyController::class)->except('show')->middleware('role:super-admin,administrator');
+    Route::middleware('role:super-admin,administrator')->group(function () {
+        Route::post('/agencies/{agency}/portal', [PortalAccountController::class, 'storeAgency'])->name('agencies.portal.store');
+        Route::put('/agencies/{agency}/portal/password', [PortalAccountController::class, 'resetAgency'])->name('agencies.portal.password');
+        Route::patch('/agencies/{agency}/portal/status', [PortalAccountController::class, 'statusAgency'])->name('agencies.portal.status');
+        Route::post('/companies/{company}/portal', [PortalAccountController::class, 'storeCompany'])->name('companies.portal.store');
+        Route::put('/companies/{company}/portal/password', [PortalAccountController::class, 'resetCompany'])->name('companies.portal.password');
+        Route::patch('/companies/{company}/portal/status', [PortalAccountController::class, 'statusCompany'])->name('companies.portal.status');
+    });
     Route::get('/configuration', [ConfigurationController::class, 'index'])->name('configuration')->middleware('role:super-admin');
     Route::post('/configuration/desks', [ConfigurationController::class, 'desk'])->name('configuration.desks')->middleware('role:super-admin');
     Route::resource('token-categories', TokenCategoryController::class)->except('show')->middleware('role:super-admin,administrator');
@@ -31,6 +55,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/tokens/{token}/workers/modal', [TokenController::class, 'workersModal'])->name('tokens.workers.modal');
     Route::get('/tokens/{token}/pdf', [TokenController::class, 'pdf'])->name('tokens.pdf');
     Route::middleware('role:super-admin,administrator')->group(function () {
+        Route::post('/tokens/{token}/receive', [TokenFeedbackController::class, 'receive'])->name('tokens.receive');
+        Route::post('/tokens/{token}/feedback', [TokenFeedbackController::class, 'store'])->name('tokens.feedback.store');
+        Route::patch('/tokens/{token}/feedback/{feedback}/resolve', [TokenFeedbackController::class, 'resolve'])->name('tokens.feedback.resolve');
         Route::resource('tokens', TokenController::class)->only('create', 'store', 'edit', 'update');
         Route::post('/tokens/{token}/cancel', [TokenController::class, 'cancel'])->name('tokens.cancel');
         Route::post('/tokens/{token}/documents', [DocumentController::class, 'storeToken'])->name('tokens.documents.store');
