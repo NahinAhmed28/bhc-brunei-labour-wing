@@ -76,10 +76,6 @@
 
                 <td class="col-hide-md">
                     <div class="token-approval-value">{{ $token->approved_workers ?? '—' }}</div>
-                    <button class="token-workers-button" type="button"
-                        data-token-modal-url="{{ route('tokens.workers.modal', $token) }}">
-                        <i class="bi bi-people" aria-hidden="true"></i><span>Workers</span><strong>{{ $token->workers_count }}</strong>
-                    </button>
                 </td>
 
                 <td class="col-hide-md">
@@ -91,12 +87,7 @@
                 </td>
 
                 <td>
-                    <span class="status {{ match($token->boesl_status) {
-                        'submitted'    => 'status-success',
-                        'returned'     => 'status-danger',
-                        'not-required' => 'status-neutral',
-                        default        => 'status-warning',
-                    } }}" aria-label="BOESL status: {{ ucwords(str_replace('-', ' ', $token->boesl_status)) }}">{{ ucwords(str_replace('-', ' ', $token->boesl_status)) }}</span>
+                    <span class="status {{ \App\Models\Token::statusBadge($token->boesl_status) }}" aria-label="BOESL status: {{ \App\Models\Token::boeslLabel($token->boesl_status) }}">{{ \App\Models\Token::boeslLabel($token->boesl_status) }}</span>
                 </td>
 
                 <td class="text-end pe-4">
@@ -148,12 +139,7 @@
                     <div class="token-card-title"><span class="token-reference-prefix">REF</span>{{ $token->token_number }}</div>
                     <div class="small text-secondary">{{ $token->category->name ?? '—' }}</div>
                 </div>
-                <span class="status {{ match($token->boesl_status) {
-                    'submitted'    => 'status-success',
-                    'returned'     => 'status-danger',
-                    'not-required' => 'status-neutral',
-                    default        => 'status-warning',
-                } }}">{{ ucwords(str_replace('-', ' ', $token->boesl_status)) }}</span>
+                <span class="status {{ \App\Models\Token::statusBadge($token->boesl_status) }}" title="BOESL status">{{ \App\Models\Token::boeslLabel($token->boesl_status) }}</span>
             </div>
 
             <dl class="mb-0">
@@ -194,10 +180,6 @@
             </dl>
 
             <div class="token-card-actions">
-                <button class="token-action token-action-workers" type="button"
-                    data-token-modal-url="{{ route('tokens.workers.modal', $token) }}">
-                    <i class="bi bi-people"></i>Workers <strong>{{ $token->workers_count }}</strong>
-                </button>
                 <button class="token-action token-action-view" type="button"
                     data-token-modal-url="{{ route('tokens.modal', $token) }}">
                     <i class="bi bi-eye"></i>View details

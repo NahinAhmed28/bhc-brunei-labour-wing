@@ -118,6 +118,99 @@
     border-radius: 999px;
 }
 
+/* Workers summary in the token pop-up: links to the Workers List filtered to this token. */
+.token-workers-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .9rem 1rem;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--bhc-green-soft);
+    border: 1px solid transparent;
+    border-radius: .75rem;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.token-workers-link:hover,
+.token-workers-link:focus-visible {
+    color: var(--ink);
+    border-color: var(--bhc-green);
+}
+
+.token-workers-link-total {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+}
+
+.token-workers-link-total strong {
+    font-size: 1.6rem;
+    line-height: 1;
+    color: var(--bhc-green-dark);
+}
+
+.token-workers-link-total small {
+    display: block;
+    color: var(--muted);
+    font-size: .75rem;
+}
+
+.token-workers-link-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--bhc-green);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.token-worker-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .5rem;
+    margin-top: .6rem;
+}
+
+.token-worker-stat {
+    display: grid;
+    gap: .1rem;
+    padding: .6rem .7rem;
+    color: var(--ink);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    border-radius: .65rem;
+    transition: border-color .15s ease;
+}
+
+.token-worker-stat:hover,
+.token-worker-stat:focus-visible {
+    color: var(--ink);
+    border-color: var(--bhc-green);
+}
+
+.token-worker-stat i {
+    color: var(--bhc-green);
+}
+
+.token-worker-stat strong {
+    font-size: 1.1rem;
+    line-height: 1.1;
+}
+
+.token-worker-stat span {
+    color: var(--muted);
+    font-size: .72rem;
+}
+
+@media (max-width: 575.98px) {
+    .token-worker-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 .token-related-row {
     display: flex;
     align-items: center;

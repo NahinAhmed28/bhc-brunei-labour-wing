@@ -4,15 +4,29 @@ namespace Database\Seeders;
 
 use App\Models\Agency;
 use App\Models\Company;
+use App\Models\Desk;
 use App\Models\Token;
 use App\Models\TokenCategory;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use JsonException;
 use LogicException;
 
 class TokenSeeder extends Seeder
 {
+    /**
+     * Columns seeded from the data file, other than the related record references.
+     *
+     * @var list<string>
+     */
+    private const COLUMNS = [
+        'token_number', 'agent_name', 'received_on', 'demanded_workers', 'required_visa_attestation', 'required_worker_changes',
+        'approved_workers', 'pre_selected', 'amount', 'receipt_number', 'bhc_number', 'boesl_status', 'boesl_date', 'received_by',
+        'site_visit_required', 'site_visit_date', 'site_visit_by', 'visa_status', 'file_status', 'remarks', 'cancelled_at',
+        'created_at', 'updated_at', 'deleted_at',
+    ];
+
     /**
      * Run the database seeds.
      */
@@ -23,91 +37,47 @@ class TokenSeeder extends Seeder
             ->value('id')
             ?? throw new LogicException('Seed an administrator account before seeding tokens.');
 
-        TokenCategory::upsert([
-            ['name' => 'Demand Letter Submission', 'code' => 'DLS', 'is_active' => true, 'display_order' => 1, 'created_at' => now(), 'updated_at' => now()],
-            ['name' => 'Change Pre Worker', 'code' => 'CPA', 'is_active' => true, 'display_order' => 2, 'created_at' => now(), 'updated_at' => now()],
-            ['name' => 'Visa Attestation', 'code' => 'VA', 'is_active' => true, 'display_order' => 3, 'created_at' => now(), 'updated_at' => now()],
-        ], ['code'], ['name', 'is_active', 'display_order', 'updated_at']);
+        $companyIds = Company::withTrashed()->pluck('id', 'name')->all();
+        $agencyIds = Agency::withTrashed()->pluck('id', 'name')->all();
+        $categoryIds = TokenCategory::pluck('id', 'code')->all();
+        $deskIds = Desk::pluck('id', 'code')->all();
+        $userIds = User::pluck('id', 'email')->all();
 
-        $companyIds = Company::query()
-            ->get(['id', 'name'])
-            ->mapWithKeys(fn (Company $company): array => [strtolower($company->name) => $company->id])
-            ->all();
-        $agencyIds = Agency::query()
-            ->get(['id', 'name'])
-            ->mapWithKeys(fn (Agency $agency): array => [strtolower($agency->name) => $agency->id])
-            ->all();
-        $categoryIds = TokenCategory::pluck('id', 'name')->all();
-        $userIds = User::query()
-            ->get(['id', 'name'])
-            ->mapWithKeys(fn (User $user): array => [trim($user->name) => $user->id])
-            ->all();
+        DB::transaction(function () use ($administratorId, $companyIds, $agencyIds, $categoryIds, $deskIds, $userIds): void {
+            $existingTokenIds = Token::withTrashed()->pluck('id', 'token_number')->all();
+            $newTokens = [];
 
-        foreach (array_chunk($this->records(), 100) as $records) {
-            $tokens = array_map(function (array $record) use ($administratorId, $companyIds, $agencyIds, $categoryIds, $userIds): array {
-                $companyName = $this->normalizeName($record['company_name']);
-                $agencyName = $this->normalizeName($record['agency_name']);
-                $categoryName = $record['category_name'];
-                unset($record['company_name'], $record['agency_name'], $record['category_name']);
-
-                $creatorName = trim((string) ($record['received_by'] ?? ''));
-                $holderName = trim((string) ($record['file_status'] ?? ''));
-                $creatorId = $userIds[$creatorName] ?? $administratorId;
-
-                $record['company_id'] = $companyIds[strtolower($companyName)]
-                    ?? throw new LogicException("Legacy company [{$companyName}] was not seeded.");
-                $record['agency_id'] = $agencyIds[strtolower($agencyName)]
-                    ?? throw new LogicException("Legacy agency [{$agencyName}] was not seeded.");
-                $record['token_category_id'] = $categoryIds[$categoryName]
-                    ?? throw new LogicException("Legacy token category [{$categoryName}] was not seeded.");
-                $record['current_holder_id'] = $userIds[$holderName] ?? null;
-                $record['created_by'] = $creatorId;
-                $record['updated_by'] = $creatorId;
-                $record['approved_workers'] = $record['approved_workers'] ?? 0;
-                $record['pre_selected'] = (bool) ($record['pre_selected'] ?? false);
-                $record['site_visit_required'] = (bool) ($record['site_visit_required'] ?? false);
-                $record['required_visa_attestation'] = $record['required_visa_attestation'] ?? $this->requiredVisaAttestationFromRemarks($record['remarks'] ?? null);
-                $record['required_worker_changes'] = $categoryName === 'Change Pre Worker'
-                    ? $record['demanded_workers']
-                    : null;
-                $record['demanded_workers'] = $categoryName === 'Demand Letter Submission'
-                    ? $record['demanded_workers']
-                    : null;
-                $record['boesl_status'] = $record['boesl_status'] ? 'submitted' : 'pending';
-                $record['visa_status'] = $record['visa_status'] ?: 'pending';
-                $record['file_status'] = 'active';
-                $record['deleted_at'] = null;
-
-                return $record;
-            }, $records);
-
-            foreach ($tokens as $token) {
-                Token::updateOrCreate(
+            foreach ($this->records() as $record) {
+                $token = array_replace(
+                    array_fill_keys(self::COLUMNS, null),
+                    array_intersect_key($record, array_flip(self::COLUMNS)),
                     [
-                        'token_number' => $token['token_number'],
-                        'token_category_id' => $token['token_category_id'],
-                        'company_id' => $token['company_id'],
-                        'agency_id' => $token['agency_id'],
-                        'received_on' => $token['received_on'],
+                        'token_category_id' => $categoryIds[$record['category_code']]
+                            ?? throw new LogicException("Token category [{$record['category_code']}] was not seeded."),
+                        'company_id' => $companyIds[$record['company_name']]
+                            ?? throw new LogicException("Company [{$record['company_name']}] was not seeded."),
+                        'agency_id' => $agencyIds[$record['agency_name']]
+                            ?? throw new LogicException("Agency [{$record['agency_name']}] was not seeded."),
+                        'current_desk_id' => isset($record['current_desk_code']) ? ($deskIds[$record['current_desk_code']] ?? null) : null,
+                        'current_holder_id' => isset($record['current_holder_email']) ? ($userIds[$record['current_holder_email']] ?? null) : null,
+                        'created_by' => $userIds[$record['created_by_email'] ?? ''] ?? $administratorId,
+                        'updated_by' => isset($record['updated_by_email']) ? ($userIds[$record['updated_by_email']] ?? $administratorId) : null,
                     ],
-                    $token,
                 );
+
+                if (isset($existingTokenIds[$token['token_number']])) {
+                    Token::withTrashed()->whereKey($existingTokenIds[$token['token_number']])->toBase()->update($token);
+
+                    continue;
+                }
+
+                $newTokens[] = $token;
             }
-        }
-    }
 
-    private function normalizeName(string $name): string
-    {
-        return trim((string) preg_replace('/\s+/', ' ', str_replace('-', '', $name)));
-    }
-
-    private function requiredVisaAttestationFromRemarks(?string $remarks): ?int
-    {
-        if ($remarks === null || preg_match('/Legacy required visa attestations: (\d+)\./', $remarks, $matches) !== 1) {
-            return null;
-        }
-
-        return (int) $matches[1];
+            foreach (array_chunk($newTokens, 200) as $tokens) {
+                Token::insert($tokens);
+            }
+        });
     }
 
     /**

@@ -42,14 +42,17 @@ Route::middleware('auth')->group(function () {
         Route::resource('workers', WorkerController::class)->only('create', 'store', 'edit', 'update');
         Route::post('/workers/{worker}/documents', [DocumentController::class, 'store'])->name('documents.store');
     });
+    Route::middleware('role:super-admin,administrator,data-entry')->post('/workers/{worker}/mark-registered', [WorkerController::class, 'markRegistered'])->name('workers.mark-registered');
+    Route::middleware('role:super-admin,administrator')->delete('/workers/{worker}/documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
     Route::resource('workers', WorkerController::class)->only('show');
+    Route::get('/workers/{worker}/modal', [WorkerController::class, 'modal'])->name('workers.modal');
     Route::get('/workers/{worker}/letters/{type}', [WorkerController::class, 'letter'])->name('workers.letter');
     Route::get('/documents/{document}', [DocumentController::class, 'download'])->name('documents.download');
     Route::get('/documents/{document}/preview', [DocumentController::class, 'preview'])->name('documents.preview');
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/tokens/{format}', [ReportController::class, 'tokens'])->whereIn('format', ['pdf', 'excel'])->name('reports.tokens');
     Route::get('/reports/workers/{format}', [ReportController::class, 'workers'])->whereIn('format', ['pdf', 'excel'])->name('reports.workers');
-    Route::get('/audit', [AuditController::class, 'index'])->name('audit.index')->middleware('role:super-admin,viewer');
+    Route::get('/audit', [AuditController::class, 'index'])->name('audit.index')->middleware('role:super-admin,administrator,viewer');
     Route::middleware('role:super-admin')->group(function () {
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status.update');
         Route::resource('users', UserController::class)->except('show', 'destroy');

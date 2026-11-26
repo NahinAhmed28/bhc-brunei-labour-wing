@@ -7,6 +7,7 @@ use App\Models\Agency;
 use App\Models\Company;
 use App\Models\Token;
 use App\Models\TokenCategory;
+use App\Models\TokenStatusHistory;
 use App\Models\TokenTransferHistory;
 use App\Models\User;
 use App\Services\AuditService;
@@ -61,13 +62,15 @@ class TokenController extends Controller
             'current_holder_id' => $request->user()->id,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ])));
     }
 
     public function store(TokenRequest $r)
     {
-        $data = $r->safe()->except(['change_reason']);
+        // status_note is not a tokens column; it is saved on the status history row.
+        $data = $r->safe()->except(['change_reason', 'status_note']);
+        $statusNote = trim((string) $r->validated('status_note')) ?: null;
         $requestedTokenNumber = trim((string) ($data['token_number'] ?? ''));
         unset($data['token_number']);
         $data['site_visit_required'] = $r->boolean('site_visit_required');
@@ -79,7 +82,7 @@ class TokenController extends Controller
         $data['required_visa_attestation'] = $isVA ? $data['required_visa_attestation'] : null;
         $data['required_worker_changes'] = $isChangePreWorker ? $data['required_worker_changes'] : null;
 
-        $token = DB::transaction(function () use ($r, $data, $category, $requestedTokenNumber) {
+        $token = DB::transaction(function () use ($r, $data, $category, $requestedTokenNumber, $statusNote) {
             $data['token_number'] = $requestedTokenNumber !== ''
                 ? $requestedTokenNumber
                 : $this->randomNumber($category);
@@ -91,6 +94,8 @@ class TokenController extends Controller
             if ($t->current_holder_id) {
                 TokenTransferHistory::create(['token_id' => $t->id, 'new_holder_id' => $t->current_holder_id, 'transferred_by' => $r->user()->id, 'transferred_at' => now(), 'remarks' => 'Initial file assignment']);
             }
+            // A token created with a status other than pending gets a history row (with its note).
+            $this->recordStatusChanges($t, ['boesl_status' => 'pending', 'file_status' => 'pending'], $r->user()->id, $statusNote);
             AuditService::record('create', 'tokens', $t, [], $t->toArray());
 
             return $t;
@@ -101,7 +106,7 @@ class TokenController extends Controller
 
     public function show(Token $token)
     {
-        $token->load(['company', 'agency', 'category', 'currentHolder.role', 'creator', 'workers', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'documents']);
+        $token->load(['company', 'agency', 'category', 'currentHolder.role', 'creator', 'workers', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy', 'documents']);
 
         return view('tokens.show', compact('token'));
     }
@@ -119,6 +124,7 @@ class TokenController extends Controller
             'transferHistories.previousHolder',
             'transferHistories.newHolder',
             'transferHistories.transferredBy',
+            'statusHistories.changedBy',
             'documents' => fn ($query) => $query
                 ->whereNull('worker_id')
                 ->whereIn('type', ['confirmation-letter', 'demand-letter'])
@@ -144,7 +150,7 @@ class TokenController extends Controller
 
     public function edit(Token $token)
     {
-        $token->load(['transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy']);
+        $token->load(['transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy']);
         $tokenDocuments = $this->latestTokenDocumentCollections($token->documents()
             ->whereNull('worker_id')
             ->whereIn('type', ['confirmation-letter', 'demand-letter'])
@@ -157,7 +163,12 @@ class TokenController extends Controller
 
     public function update(TokenRequest $r, Token $token)
     {
-        $data = $r->safe()->except(['change_reason']);
+        $data = $r->safe()->except(['change_reason', 'status_note']);
+        $statusNote = trim((string) $r->validated('status_note')) ?: null;
+        // A cancelled token keeps its status; it is changed only by the Cancel action.
+        if ($token->file_status === 'cancelled') {
+            unset($data['file_status']);
+        }
         if (trim((string) ($data['token_number'] ?? '')) === '') {
             unset($data['token_number']);
         }
@@ -189,9 +200,10 @@ class TokenController extends Controller
         $data['pre_selected'] = $category->isDemandLetterSubmission() && $r->boolean('pre_selected');
 
         $old = $token->toArray();
-        DB::transaction(function () use ($r, $token, $data, $old, $changeReason) {
+        DB::transaction(function () use ($r, $token, $data, $old, $changeReason, $statusNote) {
             $previousHolder = $token->current_holder_id;
             $token->update($data + ['updated_by' => $r->user()->id]);
+            $this->recordStatusChanges($token, $old, $r->user()->id, $statusNote);
             if ((string) $previousHolder !== (string) $token->current_holder_id) {
                 TokenTransferHistory::create(['token_id' => $token->id, 'previous_holder_id' => $previousHolder, 'new_holder_id' => $token->current_holder_id, 'transferred_by' => $r->user()->id, 'transferred_at' => now(), 'remarks' => $changeReason]);
             }
@@ -220,10 +232,26 @@ class TokenController extends Controller
         abort_unless($r->user()->isSuperAdmin(), 403);
         $data = $r->validate(['reason' => 'required|max:1000']);
         $old = $token->toArray();
-        $token->update(['file_status' => 'cancelled', 'cancelled_at' => now(), 'updated_by' => $r->user()->id]);
-        AuditService::record('cancel', 'tokens', $token, $old, $token->fresh()->toArray(), $data['reason']);
+        DB::transaction(function () use ($r, $token, $old, $data) {
+            $token->update(['file_status' => 'cancelled', 'cancelled_at' => now(), 'updated_by' => $r->user()->id]);
+            $this->recordStatusChanges($token, $old, $r->user()->id, $data['reason']);
+            AuditService::record('cancel', 'tokens', $token, $old, $token->fresh()->toArray(), $data['reason']);
+        });
 
         return back()->with('success', 'Token cancelled and retained for audit.');
+    }
+
+    /** A row in the token's status history for each status (Send to BOESL, token status) that changed. */
+    private function recordStatusChanges(Token $token, array $old, int $userId, ?string $note): void
+    {
+        foreach (['boesl_status', 'file_status'] as $field) {
+            if (($old[$field] ?? null) !== $token->$field) {
+                TokenStatusHistory::create([
+                    'token_id' => $token->id, 'field' => $field, 'previous_value' => $old[$field] ?? null,
+                    'new_value' => $token->$field, 'note' => $field === 'file_status' ? $note : null, 'changed_by' => $userId,
+                ]);
+            }
+        }
     }
 
     private function formData(Token $token): array

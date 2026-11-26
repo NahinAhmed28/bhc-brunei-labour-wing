@@ -7,26 +7,75 @@ use App\Models\Document;
 use App\Models\Token;
 use App\Models\Worker;
 use App\Services\AuditService;
+use App\Services\WorkerHistoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentController extends Controller
 {
+    /** Upload a worker document. Uploading a type that already exists replaces it with a new version. */
     public function store(Request $r, Worker $worker)
     {
-        $data = $r->validate(['type' => 'required|in:passport,demand-letter,visa,contract,medical,insurance,flight-ticket,other', 'file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240']);
+        $data = $r->validateWithBag('documentUpload', [
+            'type' => ['required', Rule::in(array_keys(Worker::DOCUMENT_TYPES))],
+            'file' => 'required|file|mimes:'.Worker::DOCUMENT_MIMES.'|max:'.Worker::DOCUMENT_MAX_KB,
+        ], [
+            'file.mimes' => 'The file must be a PDF, JPG or PNG.',
+            'file.max' => 'The file may not be larger than '.(Worker::DOCUMENT_MAX_KB / 1024).' MB.',
+            'file.uploaded' => 'The file could not be uploaded. It may be larger than '.(Worker::DOCUMENT_MAX_KB / 1024).' MB.',
+        ]);
         $file = $r->file('file');
-        $version = (Document::where('worker_id', $worker->id)->where('type', $data['type'])->max('version') ?? 0) + 1;
+        // Count removed versions too, so a version number is never reused.
+        $version = (Document::withTrashed()->where('worker_id', $worker->id)->where('type', $data['type'])->max('version') ?? 0) + 1;
         $path = $file->store('documents/'.$worker->id, 'local');
-        $doc = Document::create(['worker_id' => $worker->id, 'token_id' => $worker->token_id, 'type' => $data['type'], 'version' => $version, 'original_name' => $file->getClientOriginalName(), 'path' => $path, 'mime_type' => $file->getMimeType(), 'size' => $file->getSize(), 'uploaded_by' => $r->user()->id]);
-        AuditService::record('upload-document', 'documents', $doc);
+        if ($path === false) {
+            return back()->withErrors(['file' => 'The file could not be stored. Try again.'], 'documentUpload')->withInput();
+        }
+        $current = Document::where('worker_id', $worker->id)->where('type', $data['type'])->max('version');
+        DB::transaction(function () use ($r, $worker, $data, $version, $file, $path, $current) {
+            $doc = Document::create(['worker_id' => $worker->id, 'token_id' => $worker->token_id, 'type' => $data['type'], 'version' => $version, 'original_name' => $file->getClientOriginalName(), 'path' => $path, 'mime_type' => $file->getMimeType(), 'size' => $file->getSize(), 'uploaded_by' => $r->user()->id]);
+            // IDs, type and version only: original file names can contain the worker's name.
+            $action = $current === null ? 'upload-document' : 'replace-document';
+            $audit = AuditService::record($action, 'documents', $doc, $current === null ? [] : ['version' => $current], ['worker_id' => $worker->id, 'type' => $data['type'], 'version' => $version]);
+            WorkerHistoryService::recordDocument($worker, $audit, $action, $data['type'], $current === null ? null : 'v'.$current, 'v'.$version);
+        });
 
-        return back()->with('success', 'Document uploaded as version '.$version.'.');
+        $label = Worker::DOCUMENT_TYPES[$data['type']];
+
+        return redirect()->to(route('workers.show', $worker).'#documents')->with('success', $version === 1 ? $label.' uploaded.' : $label.' replaced (version '.$version.').');
+    }
+
+    /**
+     * Remove a worker document: every version of that type is hidden (soft-deleted).
+     * Rows and stored files are kept, so a removal can be undone from the database.
+     */
+    public function destroy(Request $r, Worker $worker, Document $document)
+    {
+        abort_unless($document->worker_id === $worker->id, 404);
+
+        $removed = DB::transaction(function () use ($worker, $document) {
+            $versions = Document::where('worker_id', $worker->id)->where('type', $document->type)->lockForUpdate()->get();
+            foreach ($versions as $version) {
+                $version->delete();
+                $audit = AuditService::record('remove-document', 'documents', $version, ['worker_id' => $worker->id, 'type' => $version->type, 'version' => $version->version]);
+            }
+            if ($versions->isNotEmpty()) {
+                $latest = $versions->max('version');
+                WorkerHistoryService::recordDocument($worker, $audit, 'remove-document', $document->type, 'v'.$latest.($versions->count() > 1 ? ' (+'.($versions->count() - 1).' earlier)' : ''), 'removed');
+            }
+
+            return $versions->count();
+        });
+
+        $label = Worker::DOCUMENT_TYPES[$document->type] ?? ucwords(str_replace('-', ' ', $document->type));
+
+        return redirect()->to(route('workers.show', $worker).'#documents')->with('success', $label.' removed'.($removed > 1 ? ' (all '.$removed.' versions)' : '').'.');
     }
 
     public function storeToken(StoreTokenDocumentRequest $request, Token $token): RedirectResponse

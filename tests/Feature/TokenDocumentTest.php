@@ -347,7 +347,7 @@ class TokenDocumentTest extends TestCase
             'approved_workers' => 8,
             'boesl_status' => 'pending',
             'visa_status' => 'processing',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);

@@ -13,8 +13,8 @@
             <section class="token-modal-section">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <h3 class="token-modal-section-title mb-0">Submission details</h3>
-                    <span class="status {{ $token->file_status === 'active' ? 'status-success' : ($token->file_status === 'cancelled' ? 'status-danger' : 'status-warning') }}">
-                        {{ ucwords(str_replace('-', ' ', $token->file_status)) }}
+                    <span class="status {{ \App\Models\Token::statusBadge($token->file_status) }}" title="Token status">
+                        Token {{ \App\Models\Token::statusLabel($token->file_status) }}
                     </span>
                 </div>
                 <dl class="token-detail-grid mb-0">
@@ -23,7 +23,6 @@
                         ['Company', $token->company->name],
                         ['Agency', $token->agency->name],
                         ['File holder', $token->currentHolder?->name ?: 'Unassigned'],
-                        ['Agent or representative', $token->agent_name ?: 'Not recorded'],
                         ['Received on', $token->received_on->format('d M Y')],
                         [$token->isVA() ? 'Required visa attestations' : ($token->isChangePreWorker() ? 'Workers requiring change' : 'Demanded workers'), number_format($token->required_visa_attestation ?? $token->required_worker_changes ?? $token->demanded_workers ?? 0)],
                         ['Approved workers', number_format($token->approved_workers)],
@@ -42,7 +41,8 @@
                 <h3 class="token-modal-section-title">Processing details</h3>
                 <dl class="token-detail-grid mb-0">
                     @foreach([
-                        ['BOESL status', ucwords(str_replace('-', ' ', $token->boesl_status))],
+                        ['Send to BOESL', \App\Models\Token::boeslLabel($token->boesl_status)],
+                        ['Token status', \App\Models\Token::statusLabel($token->file_status)],
                         ['BOESL date', $token->boesl_date?->format('d M Y') ?: 'Not recorded'],
                         ['Received by', $token->received_by ?: 'Not recorded'],
                         ['Visa status', ucwords(str_replace('-', ' ', $token->visa_status))],
@@ -63,16 +63,50 @@
                 </div>
             </section>
 
+            @php
+                $tokenWorkers = $token->workers;
+                $workerStats = [
+                    ['Registered', $tokenWorkers->whereNotNull('registration_date')->count(), ['registered' => 'yes'], 'bi-person-check'],
+                    ['IC received', $tokenWorkers->where('ic_status', 'received')->count(), ['ic' => 'yes'], 'bi-person-vcard'],
+                    ['Insurance received', $tokenWorkers->where('insurance_status', 'received')->count(), ['insurance' => 'yes'], 'bi-shield-check'],
+                    ['Departed', $tokenWorkers->where('flight_status', 'departed')->count(), ['flight_status' => 'departed'], 'bi-airplane'],
+                ];
+            @endphp
             <section class="token-modal-section">
                 <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                     <h3 class="token-modal-section-title mb-0">Workers</h3>
-                    <span class="token-modal-count">{{ $token->workers->count() }}</span>
+                    <span class="token-modal-count" title="Workers linked to this token">{{ $tokenWorkers->count() }}</span>
                 </div>
-                <p class="text-secondary">View the worker roster connected to this token.</p>
-                <button class="btn btn-sm btn-light" type="button"
-                    data-token-modal-url="{{ route('tokens.workers.modal', $token) }}">
-                    <i class="bi bi-people me-1" aria-hidden="true"></i>View workers
-                </button>
+                @if($tokenWorkers->isEmpty())
+                    <p class="text-secondary mb-0">No workers are linked to this token yet.</p>
+                @else
+                    <a class="token-workers-link" href="{{ route('workers.index', ['token' => $token->id]) }}">
+                        <span class="token-workers-link-total">
+                            <strong>{{ number_format($tokenWorkers->count()) }}</strong>
+                            <span>
+                                {{ $tokenWorkers->count() === 1 ? 'worker' : 'workers' }} linked
+                                @if($token->approved_workers)
+                                    <small>of {{ number_format($token->approved_workers) }} approved</small>
+                                @endif
+                            </span>
+                        </span>
+                        <span class="token-workers-link-cta">Open in Workers List<i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                    </a>
+                    <div class="token-worker-stats">
+                        @foreach($workerStats as [$label, $count, $filter, $icon])
+                            <a class="token-worker-stat" href="{{ route('workers.index', ['token' => $token->id] + $filter) }}" title="{{ $label }}: show these workers in the Workers List">
+                                <i class="bi {{ $icon }}" aria-hidden="true"></i>
+                                <strong>{{ number_format($count) }}</strong>
+                                <span>{{ $label }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+            </section>
+
+            <section class="token-modal-section">
+                <h3 class="token-modal-section-title">Status history</h3>
+                @include('tokens.partials.status-history', ['itemClass' => 'token-history-item', 'marker' => true])
             </section>
 
             <section class="token-modal-section">

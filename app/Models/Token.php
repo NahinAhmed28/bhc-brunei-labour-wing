@@ -17,6 +17,41 @@ class Token extends Model
 
     protected $guarded = [];
 
+    /** "Send to BOESL" options; pending is the initial value. */
+    public const BOESL_STATUSES = ['pending', 'sent', 'rejected', 'returned'];
+
+    /** Token status (file_status) options; pending is the initial value. "cancelled" is set only by the Cancel action. */
+    public const TOKEN_STATUSES = ['pending', 'approved', 'rejected', 'returned'];
+
+    /** Token statuses that need a note saying why. */
+    public const TOKEN_STATUSES_NEEDING_NOTE = ['rejected', 'returned'];
+
+    public static function statusLabel(?string $status): string
+    {
+        return $status === null || $status === '' ? '—' : ucwords(str_replace(['-', '_'], ' ', $status));
+    }
+
+    /** "Send to BOESL" label: sent reads "Sent to BOESL"; the others are Pending, Rejected, Returned. */
+    public static function boeslLabel(?string $status): string
+    {
+        return $status === 'sent' ? 'Sent to BOESL' : self::statusLabel($status);
+    }
+
+    public static function statusBadge(?string $status): string
+    {
+        return match ($status) {
+            'sent', 'approved' => 'status-success',
+            'rejected', 'cancelled' => 'status-danger',
+            'returned' => 'status-info',
+            default => 'status-warning',
+        };
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(TokenStatusHistory::class)->latest('id');
+    }
+
     protected function casts(): array
     {
         return [

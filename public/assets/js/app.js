@@ -52,12 +52,13 @@ desktopSidebar.addEventListener('change', () => {
 
 updateSidebarControls();
 
-document.querySelectorAll('[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-        if (! window.confirm(form.dataset.confirm)) {
-            event.preventDefault();
-        }
-    });
+// Delegated, so forms in rows loaded later (live search, pagination) are confirmed too.
+document.addEventListener('submit', (event) => {
+    const form = event.target.closest('form[data-confirm]');
+
+    if (form && ! window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+    }
 });
 
 document.querySelectorAll('[data-no-hyphen]').forEach((input) => {
@@ -97,6 +98,10 @@ document.querySelectorAll('[data-token-lookup]').forEach((input) => {
         }
 
         if (linkedTokenUrl) {
+            const linkedTokenNumber = linkedTokenUrl.querySelector('[data-linked-token-number]');
+            if (linkedTokenNumber) {
+                linkedTokenNumber.textContent = option ? `Token ${option.value}` : 'No token selected';
+            }
             linkedTokenUrl.href = option?.dataset.tokenUrl ?? '#';
             linkedTokenUrl.classList.toggle('disabled', ! option);
             linkedTokenUrl.setAttribute('aria-disabled', option ? 'false' : 'true');
@@ -115,30 +120,35 @@ const tokenModalElement = document.querySelector('#tokenDetailsModal');
 const tokenModalContent = tokenModalElement?.querySelector('[data-token-modal-content]');
 let tokenModalRequest;
 
+// The shared details pop-up serves tokens and workers; "label" names what is loading.
+let tokenModalLabel = 'token';
+
 const tokenModalLoading = () => `
     <div class="modal-header">
-        <h2 class="modal-title" id="tokenDetailsModalLabel">Token details</h2>
-        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close token details"></button>
+        <h2 class="modal-title" id="tokenDetailsModalLabel">${tokenModalLabel === 'token' ? 'Token' : 'Worker'} details</h2>
+        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close ${tokenModalLabel} details"></button>
     </div>
     <div class="modal-body text-center py-5">
-        <div class="spinner-border text-success" role="status"><span class="visually-hidden">Loading token details</span></div>
-        <p class="text-secondary mt-3 mb-0">Loading token dossier and attachments</p>
+        <div class="spinner-border text-success" role="status"><span class="visually-hidden">Loading ${tokenModalLabel} details</span></div>
+        <p class="text-secondary mt-3 mb-0">${tokenModalLabel === 'token' ? 'Loading token dossier and attachments' : 'Loading worker details'}</p>
     </div>`;
 
 const tokenModalError = () => `
     <div class="modal-header">
-        <h2 class="modal-title" id="tokenDetailsModalLabel">Token details unavailable</h2>
-        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close token details"></button>
+        <h2 class="modal-title" id="tokenDetailsModalLabel">${tokenModalLabel === 'token' ? 'Token' : 'Worker'} details unavailable</h2>
+        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close ${tokenModalLabel} details"></button>
     </div>
     <div class="modal-body py-5 text-center">
         <i class="bi bi-exclamation-triangle text-danger fs-2" aria-hidden="true"></i>
-        <p class="mt-3 mb-0">The token details could not be loaded. Close this window and try again.</p>
+        <p class="mt-3 mb-0">The ${tokenModalLabel} details could not be loaded. Close this window and try again.</p>
     </div>`;
 
-const openTokenModal = async (url) => {
+const openTokenModal = async (url, label = 'token') => {
     if (! tokenModalElement || ! tokenModalContent) {
         return;
     }
+
+    tokenModalLabel = label;
 
     tokenModalRequest?.abort();
     tokenModalRequest = new AbortController();
@@ -178,8 +188,14 @@ document.addEventListener('click', (event) => {
         return;
     }
 
+    // Rows and links that also have a page (worker rows) keep Ctrl/Cmd/Shift-click for a new tab.
+    const page = trigger.closest('[data-row-href]') || (trigger.matches('a[href]') ? trigger : null);
+    if (page && (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0)) {
+        return;
+    }
+
     event.preventDefault();
-    openTokenModal(trigger.dataset.tokenModalUrl);
+    openTokenModal(trigger.dataset.tokenModalUrl, trigger.dataset.modalLabel || 'token');
 });
 
 document.addEventListener('keydown', (event) => {
@@ -190,7 +206,7 @@ document.addEventListener('keydown', (event) => {
     }
 
     event.preventDefault();
-    openTokenModal(row.dataset.tokenModalUrl);
+    openTokenModal(row.dataset.tokenModalUrl, row.dataset.modalLabel || 'token');
 });
 
 tokenModalElement?.addEventListener('hidden.bs.modal', () => {
@@ -229,5 +245,86 @@ document.addEventListener('click', (event) => {
 
     if (fallback) {
         fallback.hidden = ! blockedTabs;
+    }
+});
+
+// Clickable table rows: <tr data-row-href="...">. Delegated on document so rows
+// rendered later (pagination, search, filters, sorting, AJAX) work without rebinding.
+const rowLinkIgnoreSelector = [
+    'a', 'button', 'input', 'select', 'textarea', 'label', 'summary', 'details',
+    '[contenteditable]', '[role="button"]', '[role="menu"]', '[role="menuitem"]',
+    '[role="checkbox"]', '[role="switch"]', '[role="listbox"]', '[role="option"]',
+    '.dropdown', '.dropdown-menu', '.form-check', '[data-bs-toggle]', '[data-row-link-ignore]',
+].join(',');
+
+const rowLinkTarget = (event) => {
+    if (! (event.target instanceof Element)) {
+        return null;
+    }
+
+    const row = event.target.closest('tr[data-row-href]');
+
+    if (! row || event.defaultPrevented) {
+        return null;
+    }
+
+    const interactive = event.target.closest(rowLinkIgnoreSelector);
+
+    if (interactive && row.contains(interactive)) {
+        return null;
+    }
+
+    const selection = window.getSelection();
+
+    if (selection && ! selection.isCollapsed && selection.toString().trim() !== '' && row.contains(selection.anchorNode)) {
+        return null;
+    }
+
+    return row;
+};
+
+const openRowLinkInNewTab = (url) => {
+    const tab = window.open(url, '_blank', 'noopener');
+
+    if (tab) {
+        tab.opener = null;
+    }
+};
+
+document.addEventListener('click', (event) => {
+    if (event.button !== 0) {
+        return;
+    }
+
+    const row = rowLinkTarget(event);
+
+    if (! row) {
+        return;
+    }
+
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        openRowLinkInNewTab(row.dataset.rowHref);
+    } else {
+        window.location.assign(row.dataset.rowHref);
+    }
+});
+
+// Middle click: suppress the autoscroll cursor on rows, then open in a new tab.
+document.addEventListener('mousedown', (event) => {
+    if (event.button === 1 && rowLinkTarget(event)) {
+        event.preventDefault();
+    }
+});
+
+document.addEventListener('auxclick', (event) => {
+    if (event.button !== 1) {
+        return;
+    }
+
+    const row = rowLinkTarget(event);
+
+    if (row) {
+        event.preventDefault();
+        openRowLinkInNewTab(row.dataset.rowHref);
     }
 });

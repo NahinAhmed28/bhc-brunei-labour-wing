@@ -66,6 +66,17 @@ class DashboardNavigationTest extends TestCase
         $response->assertSeeText('Reviewed · confidential records');
     }
 
+    public function test_administrator_dashboard_shows_recent_activity(): void
+    {
+        $user = User::factory()->create(['role_id' => Role::create(['name' => 'administrator', 'label' => 'Administrator'])->id]);
+        AuditLog::create(['user_id' => $user->id, 'action' => 'reviewed', 'module' => 'confidential-records']);
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertSeeText('Recent activity');
+        $response->assertSeeText('Reviewed · confidential records');
+    }
+
     #[DataProvider('nonSuperAdministratorRoles')]
     public function test_non_super_administrator_dashboard_hides_recent_activity(string $roleName): void
     {
@@ -86,8 +97,8 @@ class DashboardNavigationTest extends TestCase
 
     public static function nonSuperAdministratorRoles(): array
     {
+        // Administrators see recent activity too: every admin can see the audit trail.
         return [
-            'administrator' => ['administrator'],
             'data entry' => ['data-entry'],
             'viewer' => ['viewer'],
         ];

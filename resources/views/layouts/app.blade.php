@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>@yield('title', 'Registry') · BHC Brunei</title>
+    @include('partials.favicon')
     <link rel="stylesheet" href="{{ asset('assets/css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/bootstrap-icons.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/icons.css') }}">
@@ -85,7 +86,7 @@
                         <span class="nav-link-copy"><strong>Users</strong><small>Access management</small></span>
                     </a>
                 @endif
-                @if(auth()->user()->hasAnyRole('super-admin', 'viewer'))
+                @if(auth()->user()->hasAnyRole('super-admin', 'administrator', 'viewer'))
                     <a class="nav-link {{ request()->routeIs('audit.*') ? 'active' : '' }}" href="{{ route('audit.index') }}">
                         <span class="nav-link-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
                         <span class="nav-link-copy"><strong>Audit trail</strong><small>Recorded activity</small></span>

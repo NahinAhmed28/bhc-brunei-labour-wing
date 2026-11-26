@@ -56,3 +56,31 @@
         flex: 1;
     }
 }
+
+/* Worker list opened from a token pop-up: shows which token the list is limited to. */
+.worker-token-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.75rem;
+    margin-bottom: 1rem;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.9rem;
+    background: var(--bhc-green-soft);
+    border-left: 3px solid var(--bhc-green);
+    border-radius: 0 0.65rem 0.65rem 0;
+}
+
+.worker-token-scope > i {
+    color: var(--bhc-green);
+}
+
+.filter-auto-note {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.filter-auto-note i {
+    margin-right: 0.3rem;
+    color: var(--bhc-green);
+}

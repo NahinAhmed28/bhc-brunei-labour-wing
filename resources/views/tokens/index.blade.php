@@ -171,8 +171,8 @@
                 <label class="form-label" for="boesl-filter">BOESL Status</label>
                 <select class="form-select" id="boesl-filter" name="boesl_status">
                     <option value="">All statuses</option>
-                    @foreach(['pending', 'submitted', 'returned', 'not-required'] as $s)
-                        <option value="{{ $s }}" @selected(request('boesl_status') === $s)>{{ ucwords(str_replace('-', ' ', $s)) }}</option>
+                    @foreach(\App\Models\Token::BOESL_STATUSES as $s)
+                        <option value="{{ $s }}" @selected(request('boesl_status') === $s)>{{ \App\Models\Token::boeslLabel($s) }}</option>
                     @endforeach
                 </select>
             </div>

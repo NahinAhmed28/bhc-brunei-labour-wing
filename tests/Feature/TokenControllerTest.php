@@ -46,7 +46,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'current_holder_id' => $differentHolder->id,
             'received_by' => 'Spoofed Officer',
         ]);
@@ -79,7 +79,7 @@ class TokenControllerTest extends TestCase
             'demanded_workers' => 60,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ];
 
         $this->actingAs($administrator)->post(route('tokens.store'), $tokenData)->assertRedirect();
@@ -101,7 +101,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'change_reason' => 'Initial submission note',
         ]);
 
@@ -125,7 +125,7 @@ class TokenControllerTest extends TestCase
             'received_on' => '2026-08-30',
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ]);
 
         $response->assertSessionHasErrors('demanded_workers');
@@ -146,7 +146,7 @@ class TokenControllerTest extends TestCase
             'pre_selected' => true,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ]);
 
         $token = Token::sole();
@@ -168,7 +168,7 @@ class TokenControllerTest extends TestCase
             'received_on' => '2026-08-30',
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ]);
 
         $response->assertSessionHasErrors('required_worker_changes');
@@ -190,7 +190,7 @@ class TokenControllerTest extends TestCase
             'required_worker_changes' => 7,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ]);
 
         $token = Token::sole();
@@ -231,7 +231,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'received_by' => 'Legacy Officer',
             'created_by' => $administrator->id,
             'updated_by' => $administrator->id,
@@ -244,9 +244,9 @@ class TokenControllerTest extends TestCase
             'received_on' => '2026-08-30',
             'demanded_workers' => 60,
             'approved_workers' => 40,
-            'boesl_status' => 'submitted',
+            'boesl_status' => 'sent',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'remarks' => 'Legacy record updated.',
             'received_by' => 'Replacement Officer',
             'change_reason' => 'BOESL submission completed',
@@ -255,7 +255,7 @@ class TokenControllerTest extends TestCase
         $response->assertRedirect(route('tokens.edit', $token));
         $this->assertDatabaseHas('tokens', [
             'id' => $token->id,
-            'boesl_status' => 'submitted',
+            'boesl_status' => 'sent',
             'remarks' => 'Legacy record updated.',
             'received_by' => 'Legacy Officer',
         ]);
@@ -281,7 +281,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'created_by' => $administrator->id,
             'updated_by' => $administrator->id,
         ]);
@@ -295,7 +295,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'change_reason' => 'Correcting company and agency',
         ]);
 
@@ -322,7 +322,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'created_by' => $administrator->id,
             'updated_by' => $administrator->id,
         ]);
@@ -336,7 +336,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ]);
 
         $response->assertRedirect(route('tokens.edit', $token));
@@ -384,7 +384,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'created_by' => $administrator->id,
             'updated_by' => $administrator->id,
         ]);
@@ -399,7 +399,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'change_reason' => 'Transferred for review',
         ]);
 
@@ -459,7 +459,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
         ]);
 
         $response->assertSessionHasErrors('current_holder_id');
@@ -999,7 +999,7 @@ class TokenControllerTest extends TestCase
             'approved_workers' => 40,
             'boesl_status' => 'pending',
             'visa_status' => 'pending',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);

@@ -45,9 +45,26 @@
 
 .token-column-label {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: .34rem;
-    white-space: nowrap;
+    gap: .25rem;
+    white-space: normal;
+    line-height: 1.25;
+}
+
+/*
+ * Column headings never run into each other: the columns have fixed widths, so a heading that is
+ * too long wraps onto a second line instead of overflowing. Extra side padding keeps a visible gap.
+ * (Overrides the nowrap / larger padding set inline on the tokens page.)
+ */
+.token-register-card .token-table thead th {
+    padding: .7rem .65rem;
+    font-size: .62rem;
+    letter-spacing: .04em;
+    line-height: 1.25;
+    white-space: normal;
+    vertical-align: bottom;
+    overflow-wrap: break-word;
 }
 
 .token-column-label i {
@@ -327,10 +344,14 @@
     height: .38rem;
 }
 
+/* View and Edit stacked on two lines (same width) to keep the Actions column narrow. */
 .token-row-actions {
     display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
     justify-content: flex-end;
     gap: .32rem;
+    min-width: 5.5rem;
 }
 
 .token-action {

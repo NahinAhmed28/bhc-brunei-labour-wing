@@ -14,7 +14,8 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
     {
-        $showRecentActivity = $request->user()->isSuperAdmin();
+        // Recent audit activity: every admin (super-admin and administrator) can see the audit trail.
+        $showRecentActivity = $request->user()->hasAnyRole('super-admin', 'administrator');
         $metrics = [
             ['label' => 'Tokens today', 'value' => Token::whereDate('created_at', today())->count(), 'url' => route('tokens.index', ['created' => 'today']), 'icon' => 'calendar-event'],
             ['label' => 'Total tokens', 'value' => Token::count(), 'url' => route('tokens.index'), 'icon' => 'ticket-detailed'],

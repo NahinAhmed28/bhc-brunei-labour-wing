@@ -24,7 +24,7 @@
             <div class="card mb-4">
                 <div class="card-header bg-white p-4 d-flex justify-content-between">
                     <h2 class="section-title mb-0">Submission details</h2>
-                    <span class="status {{ $token->file_status === 'active' ? 'status-success' : ($token->file_status === 'cancelled' ? 'status-danger' : 'status-warning') }}">{{ ucwords(str_replace('-', ' ', $token->file_status)) }}</span>
+                    <span class="status {{ \App\Models\Token::statusBadge($token->file_status) }}" title="Token status">Token {{ \App\Models\Token::statusLabel($token->file_status) }}</span>
                 </div>
                 <div class="card-body p-4">
                     <div class="row g-4">
@@ -36,10 +36,10 @@
                             [$token->isVA() ? 'Required Visa Attestations' : ($token->isChangePreWorker() ? 'Workers Requiring Change' : 'Demanded Workers'), $token->required_visa_attestation ?? $token->required_worker_changes ?? $token->demanded_workers],
                             ['Approved Workers', $token->approved_workers],
                             ['BHC No.', $token->bhc_number ?: 'Not assigned'],
-                            ['Send to BOESL', ucfirst($token->boesl_status)],
+                            ['Send to BOESL', \App\Models\Token::boeslLabel($token->boesl_status)],
+                            ['Token Status', \App\Models\Token::statusLabel($token->file_status)],
                             ['File Holder', $token->currentHolder?->name ?: 'Unassigned'],
                             ['Pre Selected', $token->pre_selected ? 'Yes' : 'No'],
-                            ['Agent', $token->agent_name ?: '—'],
                             ['Created By', $token->creator->name],
                         ] as [$label, $value])
                             <div class="col-sm-6 col-lg-4"><div class="detail-label">{{ $label }}</div><div class="detail-value">{{ $value }}</div></div>
@@ -88,6 +88,15 @@
                         @empty
                             <p class="text-secondary mb-0">No file transfer has been recorded.</p>
                         @endforelse
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4" id="status-history">
+                <div class="card-header bg-white p-4"><h2 class="section-title mb-0">Status History</h2><small class="text-secondary">Send to BOESL and token status</small></div>
+                <div class="card-body p-4">
+                    <div class="timeline">
+                        @include('tokens.partials.status-history')
                     </div>
                 </div>
             </div>

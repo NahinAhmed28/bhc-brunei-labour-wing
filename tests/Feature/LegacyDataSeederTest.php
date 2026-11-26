@@ -46,7 +46,7 @@ class LegacyDataSeederTest extends TestCase
         $this->assertSame('Khairul Arefin', $token->received_by);
         $this->assertSame('Khairul Arefin', $token->creator->name);
         $this->assertSame('Rashama Karmakar', $token->currentHolder->name);
-        $this->assertSame('active', $token->file_status);
+        $this->assertSame('pending', $token->file_status);
 
         $changePreWorkerToken = Token::with('category')
             ->where('token_number', 'DL-20258')
@@ -82,7 +82,7 @@ class LegacyDataSeederTest extends TestCase
         $this->assertNull($visaToken->demanded_workers);
         $this->assertNull($visaToken->required_worker_changes);
         $this->assertSame('256/26', $visaToken->bhc_number);
-        $this->assertSame('submitted', $visaToken->boesl_status);
+        $this->assertSame('sent', $visaToken->boesl_status);
         $this->assertSame('2026-09-05', $visaToken->boesl_date->toDateString());
         $this->assertSame('2026-08-31', $visaToken->received_on->toDateString());
         $this->assertSame('NAUREEN TABASSUM', $visaToken->creator->name);

@@ -38,10 +38,10 @@ class SearchFilterLayoutTest extends TestCase
     {
         return [
             'tokens' => ['/tokens', 'filter-grid', ['q', 'company_name', 'agency_name', 'category_id', 'created_by', 'holder_id', 'boesl_status', 'bhc_number', 'from_date', 'to_date', 'pre_selected']],
-            'workers' => ['/workers', 'filter-grid', ['q', 'visa_status', 'flight_status', 'insurance_status', 'ic_status']],
+            'workers' => ['/workers', 'filter-grid', ['q', 'bhc_no', 'linked', 'flight_on', 'flight_from', 'flight_to', 'flight_status', 'registered', 'ic', 'insurance']],
             'companies' => ['/companies', 'filter-grid filter-grid-compact', ['q']],
             'agencies' => ['/agencies', 'filter-grid filter-grid-compact', ['q']],
-            'audit' => ['/audit', 'filter-grid filter-grid-compact', ['q']],
+            'audit' => ['/audit', 'filter-grid', ['q', 'user_id', 'module', 'action', 'record_id', 'from_date', 'to_date']],
         ];
     }
 

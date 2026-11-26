@@ -126,11 +126,6 @@
                     @error('received_on') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                 </div>
 
-                <div class="col-md-4">
-                    <label class="form-label">Agent / Representative</label>
-                    <input class="form-control" name="agent_name" value="{{ old('agent_name', $token->agent_name) }}">
-                </div>
-
                 <div class="col-md-4 align-items-end pb-2" id="preSelectedGroup" @if($currentCategoryIsDLS) style="display:flex" @else style="display:none" @endif>
                     <div class="form-check form-switch">
                         <input type="hidden" name="pre_selected" value="0">
@@ -205,9 +200,9 @@
                 <div class="col-md-4">
                     <label class="form-label">Send to BOESL</label>
                     <select class="form-select" name="boesl_status">
-                        @foreach(['pending', 'submitted', 'returned', 'not-required'] as $x)
-                            <option value="{{ $x }}" @selected(old('boesl_status', $token->boesl_status) == $x)>
-                                {{ ucwords(str_replace('-', ' ', $x)) }}
+                        @foreach(\App\Models\Token::BOESL_STATUSES as $x)
+                            <option value="{{ $x }}" @selected(old('boesl_status', $token->boesl_status ?? 'pending') == $x)>
+                                {{ \App\Models\Token::boeslLabel($x) }}
                             </option>
                         @endforeach
                     </select>
@@ -249,15 +244,29 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label">File Status</label>
-                    <select class="form-select" name="file_status">
-                        @foreach(['active', 'on-hold', 'completed', 'cancelled'] as $x)
-                            <option value="{{ $x }}" @selected(old('file_status', $token->file_status) == $x)>
-                                {{ ucwords(str_replace('-', ' ', $x)) }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label class="form-label" for="token-status">Token Status</label>
+                    @if($token->file_status === 'cancelled')
+                        <input class="form-control" id="token-status" value="Cancelled" disabled>
+                        <div class="form-text">Cancelled tokens keep this status.</div>
+                    @else
+                        <select class="form-select" id="token-status" name="file_status" data-token-status>
+                            @foreach(\App\Models\Token::TOKEN_STATUSES as $x)
+                                <option value="{{ $x }}" @selected(old('file_status', $token->file_status ?? 'pending') == $x)>
+                                    {{ \App\Models\Token::statusLabel($x) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    @endif
                 </div>
+
+                @if($token->file_status !== 'cancelled')
+                    <div class="col-md-8">
+                        <label class="form-label" for="token-status-note">Token Status Note <span class="text-secondary fw-normal">(required for Rejected or Returned)</span></label>
+                        <textarea class="form-control{{ $errors->has('status_note') ? ' is-invalid' : '' }}" id="token-status-note" name="status_note" rows="2" maxlength="2000" placeholder="Why the token is rejected or returned">{{ old('status_note') }}</textarea>
+                        @error('status_note') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        <div class="form-text">Saved in the token's status history with your name and the time.</div>
+                    </div>
+                @endif
 
                 <div class="col-md-4">
                     <label class="form-label">Transfer / Protected Change Reason</label>

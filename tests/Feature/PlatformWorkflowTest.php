@@ -30,7 +30,7 @@ class PlatformWorkflowTest extends TestCase
     public function test_administrator_can_create_token_and_history(): void
     {
         $user = User::where('email', 'mission.bandarseribegawan@mofa.gov.bd')->first();
-        $response = $this->actingAs($user)->post('/tokens', ['company_id' => Company::first()->id, 'agency_id' => Agency::first()->id, 'token_category_id' => TokenCategory::first()->id, 'received_on' => today()->format('Y-m-d'), 'demanded_workers' => 5, 'approved_workers' => 3, 'boesl_status' => 'pending', 'visa_status' => 'pending', 'file_status' => 'active']);
+        $response = $this->actingAs($user)->post('/tokens', ['company_id' => Company::first()->id, 'agency_id' => Agency::first()->id, 'token_category_id' => TokenCategory::first()->id, 'received_on' => today()->format('Y-m-d'), 'demanded_workers' => 5, 'approved_workers' => 3, 'boesl_status' => 'pending', 'visa_status' => 'pending', 'file_status' => 'pending']);
         $response->assertRedirect();
         $token = Token::latest('id')->first();
         $this->assertMatchesRegularExpression('/^DLS-\d{8}$/', $token->token_number);

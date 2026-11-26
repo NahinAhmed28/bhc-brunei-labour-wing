@@ -31,8 +31,10 @@ class TokenModalTest extends TestCase
         $response->assertSee('class="token-action token-action-view"', false);
         $response->assertSee('class="token-action token-action-edit"', false);
         $response->assertSee('data-token-modal-url="'.route('tokens.modal', $token).'"', false);
-        $response->assertSee('data-token-modal-url="'.route('tokens.workers.modal', $token).'"', false);
-        $response->assertSee('token-workers-button', false);
+        // The worker roster is reached from the View pop-up, not from the list.
+        $response->assertDontSee('data-token-modal-url="'.route('tokens.workers.modal', $token).'"', false);
+        $response->assertDontSee('token-workers-button', false);
+        $response->assertDontSee('token-action-workers', false);
         $response->assertSee('aria-controls="tokenDetailsModal"', false);
         $response->assertSee('href="'.route('tokens.edit', $token).'"', false);
         $response->assertDontSee('href="'.route('tokens.show', $token).'"', false);
@@ -126,6 +128,64 @@ class TokenModalTest extends TestCase
         $response->assertSee('href="'.route('workers.show', $worker).'"', false);
     }
 
+    public function test_modal_workers_section_links_to_the_worker_list_for_this_token(): void
+    {
+        [$administrator, $token] = $this->createToken();
+        foreach (['Nur Rahman' => '2026-09-01', 'Abdul Karim' => null] as $name => $registered) {
+            Worker::create([
+                'token_id' => $token->id,
+                'full_name' => $name,
+                'passport_number' => 'BA'.crc32($name),
+                'registration_date' => $registered,
+                'ic_status' => 'received',
+                'created_by' => $administrator->id,
+                'updated_by' => $administrator->id,
+            ]);
+        }
+
+        $response = $this->actingAs($administrator)->get(route('tokens.modal', $token));
+
+        $response->assertOk();
+        $response->assertSee('href="'.route('workers.index', ['token' => $token->id]).'"', false);
+        $response->assertSee('href="'.e(route('workers.index', ['token' => $token->id, 'registered' => 'yes'])).'"', false);
+        $response->assertSee('href="'.e(route('workers.index', ['token' => $token->id, 'ic' => 'yes'])).'"', false);
+        $response->assertSeeText('Open in Workers List');
+        $response->assertSeeText('of 8 approved');
+        // Names are not listed in the pop-up; they are on the filtered Workers List.
+        $response->assertDontSeeText('Nur Rahman');
+        $response->assertDontSee('data-token-modal-url="'.route('tokens.workers.modal', $token).'"', false);
+    }
+
+    public function test_worker_list_filtered_by_token_shows_only_that_tokens_workers(): void
+    {
+        [$administrator, $token] = $this->createToken();
+        $otherToken = Token::create($token->only([
+            'token_category_id', 'company_id', 'agency_id', 'received_on', 'boesl_status', 'visa_status', 'file_status', 'created_by', 'updated_by',
+        ]) + ['token_number' => 'BHC260800002']);
+        $mine = Worker::create(['token_id' => $token->id, 'full_name' => 'Nur Rahman', 'passport_number' => 'BA0000001', 'created_by' => $administrator->id, 'updated_by' => $administrator->id]);
+        $other = Worker::create(['token_id' => $otherToken->id, 'full_name' => 'Hasan Ali', 'passport_number' => 'BA0000002', 'created_by' => $administrator->id, 'updated_by' => $administrator->id]);
+        $unlinked = Worker::create(['full_name' => 'Rafiq Uddin', 'passport_number' => 'BA0000003', 'created_by' => $administrator->id, 'updated_by' => $administrator->id]);
+
+        $response = $this->actingAs($administrator)->get(route('workers.index', ['token' => $token->id]));
+
+        $response->assertOk();
+        $response->assertSeeText($mine->full_name);
+        $response->assertDontSeeText($other->full_name);
+        $response->assertDontSeeText($unlinked->full_name);
+        $response->assertSeeText('Showing only the workers under token');
+        $response->assertSee('name="token" value="'.$token->id.'"', false);
+
+        $live = $this->actingAs($administrator)->getJson(route('workers.index', ['token' => $token->id, 'q' => 'Hasan']));
+        $live->assertOk();
+        $this->assertStringNotContainsString($other->full_name, $live->json('html'));
+
+        $all = $this->actingAs($administrator)->get(route('workers.index'));
+        $all->assertSeeText($other->full_name);
+        $all->assertDontSeeText('Showing only the workers under token');
+
+        $this->actingAs($administrator)->getJson(route('workers.index', ['token' => 999999]))->assertStatus(422);
+    }
+
     /**
      * @return array{User, Token}
      */
@@ -148,7 +208,7 @@ class TokenModalTest extends TestCase
             'receipt_number' => 'REC1001',
             'boesl_status' => 'pending',
             'visa_status' => 'processing',
-            'file_status' => 'active',
+            'file_status' => 'pending',
             'created_by' => $administrator->id,
             'updated_by' => $administrator->id,
         ]);
