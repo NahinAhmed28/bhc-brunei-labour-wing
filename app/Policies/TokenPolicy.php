@@ -32,7 +32,33 @@ class TokenPolicy
         return $user->isAdmin() || ($user->isPortalUser() && $user->canAccessPortal());
     }
 
+    /** Portal users may change a token only while the High Commission has sent it back to them. */
     public function update(User $user, Token $token): Response
+    {
+        $access = $this->changeAccess($user, $token);
+
+        if ($access->denied() || ! $user->isPortalUser()) {
+            return $access;
+        }
+
+        return $token->isSentBackForUpdate()
+            ? Response::allow()
+            : Response::deny('This token is under review by the High Commission. You can change it again if it is sent back to you.');
+    }
+
+    public function uploadDocuments(User $user, Token $token): Response
+    {
+        return $this->update($user, $token);
+    }
+
+    /** TokenJourneyService::resubmit() reports a missing send-back as a validation error. */
+    public function resubmit(User $user, Token $token): Response
+    {
+        return $this->changeAccess($user, $token);
+    }
+
+    /** Admins may change any token; portal users only tokens they own that are not accepted or cancelled. */
+    private function changeAccess(User $user, Token $token): Response
     {
         if ($user->isAdmin()) {
             return Response::allow();
@@ -47,15 +73,5 @@ class TokenPolicy
         return $visibility->denied() ? $visibility : ($token->isPortalLocked()
             ? Response::deny('This token is locked for portal updates.')
             : Response::allow());
-    }
-
-    public function uploadDocuments(User $user, Token $token): Response
-    {
-        return $this->update($user, $token);
-    }
-
-    public function resubmit(User $user, Token $token): Response
-    {
-        return $this->update($user, $token);
     }
 }

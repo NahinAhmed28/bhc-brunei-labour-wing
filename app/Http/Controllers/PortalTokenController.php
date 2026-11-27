@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PortalTokenRequest;
 use App\Models\Agency;
 use App\Models\Company;
+use App\Models\Document;
 use App\Models\Token;
 use App\Models\TokenCategory;
 use App\Models\User;
@@ -19,6 +20,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class PortalTokenController extends Controller
 {
@@ -66,25 +71,59 @@ class PortalTokenController extends Controller
     public function store(PortalTokenRequest $request): RedirectResponse
     {
         $data = $this->demandData($request);
-        $token = DB::transaction(function () use ($request, $data): Token {
-            $category = TokenCategory::findOrFail($data['token_category_id']);
-            $token = Token::create($data + [
-                'token_number' => Token::randomNumber($category),
-                'submitted_via' => 'portal',
-                'received_on' => today(),
-                'created_by' => $request->user()->id,
-                'updated_by' => $request->user()->id,
-                'boesl_status' => 'pending',
-                'file_status' => 'pending',
-                'visa_status' => 'pending',
-            ]);
-            TokenJourneyService::recordSubmitted($token, $request->user());
-            AuditService::record('portal-submit', 'tokens', $token, [], $data);
+        $storedPath = null;
 
-            return $token;
-        });
+        try {
+            $token = DB::transaction(function () use ($request, $data, &$storedPath): Token {
+                $category = TokenCategory::findOrFail($data['token_category_id']);
+                $token = Token::create($data + [
+                    'token_number' => Token::randomNumber($category),
+                    'submitted_via' => 'portal',
+                    'received_on' => today(),
+                    'created_by' => $request->user()->id,
+                    'updated_by' => $request->user()->id,
+                    'boesl_status' => 'pending',
+                    'file_status' => 'pending',
+                    'visa_status' => 'pending',
+                ]);
+                TokenJourneyService::recordSubmitted($token, $request->user());
+                AuditService::record('portal-submit', 'tokens', $token, [], $data);
 
-        return redirect()->route('portal.tokens.show', $token)->with('success', 'Token submitted. You can now upload its documents.');
+                if ($request->hasFile('demand_letter')) {
+                    $file = $request->file('demand_letter');
+                    $path = $file->store('documents/tokens/'.$token->id, 'local');
+                    if ($path === false) {
+                        throw ValidationException::withMessages(['demand_letter' => 'The demand letter could not be stored. Try again.']);
+                    }
+                    $storedPath = $path;
+                    $document = Document::create([
+                        'token_id' => $token->id,
+                        'type' => 'demand-letter',
+                        'collection_key' => (string) Str::uuid(),
+                        'version' => 1,
+                        'original_name' => $file->getClientOriginalName(),
+                        'path' => $path,
+                        'mime_type' => $file->getMimeType(),
+                        'size' => $file->getSize(),
+                        'uploaded_by' => $request->user()->id,
+                    ]);
+                    TokenJourneyService::recordDocument($token, $document, $request->user());
+                    AuditService::record('upload-document', 'documents', $document);
+                }
+
+                return $token;
+            });
+        } catch (Throwable $exception) {
+            if ($storedPath !== null) {
+                Storage::disk('local')->delete($storedPath);
+            }
+
+            throw $exception;
+        }
+
+        return redirect()->route('portal.tokens.show', $token)
+            ->with('success', $storedPath === null ? 'Token submitted.' : 'Token and demand letter submitted.')
+            ->with('portal_submission_created', $token->id);
     }
 
     public function show(Request $request, Token $token): View
@@ -133,7 +172,7 @@ class PortalTokenController extends Controller
     /** @return array<string, mixed> */
     private function demandData(PortalTokenRequest $request, ?Token $token = null): array
     {
-        $data = $request->validated();
+        $data = $request->safe()->except(['demand_letter']);
         $user = $request->user();
         $category = TokenCategory::findOrFail($data['token_category_id']);
         if ($token instanceof Token) {

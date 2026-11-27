@@ -61,6 +61,9 @@ class PortalNavigationTest extends TestCase
             ->assertSee('name="demanded_workers"', false)
             ->assertSee('name="required_visa_attestation"', false)
             ->assertSee('name="required_worker_changes"', false)
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee('name="demand_letter"', false)
+            ->assertSee('accept=".pdf,application/pdf"', false)
             ->assertDontSee('name="current_holder_id"', false)
             ->assertDontSee('name="current_desk_id"', false)
             ->assertDontSee('name="file_status"', false)
@@ -74,6 +77,7 @@ class PortalNavigationTest extends TestCase
     {
         [$user, $company, $agency] = $this->portalAccount();
         $token = $this->token($user, $company, $agency);
+        TokenFeedback::create(['token_id' => $token->id, 'round' => 1, 'message' => 'Please update the demand.', 'created_by' => User::factory()->create()->id]);
 
         $this->actingAs($user)->get(route('portal.tokens.edit', $token))
             ->assertOk()
@@ -81,6 +85,7 @@ class PortalNavigationTest extends TestCase
             ->assertSeeText($company->name)
             ->assertDontSee('name="company_id"', false)
             ->assertDontSee('name="agency_id"', false)
+            ->assertDontSee('name="demand_letter"', false)
             ->assertSee('action="'.route('portal.tokens.update', $token).'"', false);
     }
 

@@ -211,7 +211,8 @@ class TokenJourneyTest extends TestCase
     {
         [$portal, $admin, $company, $agency, $category] = $this->dependencies();
         $token = $this->token($portal, $company, $agency, $category);
-        $this->actingAs($admin)->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 10, ['file_status' => 'approved']))->assertRedirect();
+        $this->actingAs($admin)->post(route('tokens.feedback.store', $token), ['message' => 'Update the demand letter'])->assertRedirect();
+        $this->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 10, ['file_status' => 'approved']))->assertRedirect();
         $acceptedAt = $token->fresh()->accepted_at;
 
         $this->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 10, ['file_status' => 'pending']))->assertRedirect();
@@ -241,9 +242,10 @@ class TokenJourneyTest extends TestCase
     {
         [$portal, $admin, $company, $agency, $category] = $this->dependencies();
         $token = $this->token($portal, $company, $agency, $category);
+        $this->actingAs($admin)->post(route('tokens.feedback.store', $token), ['message' => 'Update the demand letter'])->assertRedirect();
         $token->update(['file_status' => 'approved', 'accepted_at' => null]);
 
-        $this->actingAs($admin)->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 10, ['file_status' => 'pending']))->assertRedirect();
+        $this->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 10, ['file_status' => 'pending']))->assertRedirect();
 
         $this->assertSame('pending', $token->fresh()->file_status);
         $this->assertNotNull($token->fresh()->accepted_at);

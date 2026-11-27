@@ -62,6 +62,12 @@
                     <span>Remarks</span>
                     <p class="mb-0">{{ $token->remarks ?: 'No remarks recorded.' }}</p>
                 </div>
+                @if($token->portal_notes)
+                    <div class="token-modal-note mt-3">
+                        <span>Note / Description from agency or company</span>
+                        <p class="mb-0 text-break" style="white-space: pre-line">{{ $token->portal_notes }}</p>
+                    </div>
+                @endif
             </section>
 
             @php

@@ -87,6 +87,16 @@ class Token extends Model
             || $this->cancelled_at !== null || $this->file_status === 'cancelled';
     }
 
+    /** Whether the High Commission sent the token back with feedback that the agency or company has not resubmitted yet. */
+    public function isSentBackForUpdate(): bool
+    {
+        if ($this->relationLoaded('feedback')) {
+            return $this->feedback->contains(fn (TokenFeedback $feedback): bool => $feedback->resolved_at === null && $feedback->resubmitted_at === null);
+        }
+
+        return $this->openFeedback()->whereNull('resubmitted_at')->exists();
+    }
+
     public function isPortalSubmission(): bool
     {
         return $this->submitted_via === 'portal';

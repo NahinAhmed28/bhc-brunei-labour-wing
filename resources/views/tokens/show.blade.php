@@ -49,6 +49,9 @@
                     @if($token->remarks)
                         <hr><div class="detail-label">Remarks</div><p class="mb-0">{{ $token->remarks }}</p>
                     @endif
+                    @if($token->portal_notes)
+                        <hr><div class="detail-label">Note / Description from agency or company</div><p class="mb-0 text-break" style="white-space: pre-line">{{ $token->portal_notes }}</p>
+                    @endif
                 </div>
             </div>
 

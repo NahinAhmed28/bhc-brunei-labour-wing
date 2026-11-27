@@ -53,7 +53,10 @@
             <tr><td><div class="label">Token generated date</div><div class="value">{{ $token->created_at?->format('d F Y, H:i') ?: 'Not recorded' }}</div></td><td><div class="label">Token created by</div><div class="value">{{ $token->creator?->name ?: 'Not recorded' }}</div></td></tr>
             <tr class="requirement"><td colspan="2"><div class="label">{{ $requirementLabel }}</div><div class="value">{{ $requirementValue !== null ? number_format($requirementValue) : 'Not recorded' }}</div></td></tr>
         </table>
-        <div class="notes"><div class="label">Notes</div><div class="value">{{ filled($token->remarks) ? $token->remarks : 'No notes recorded.' }}</div></div>
+        {{-- Notes are internal staff remarks, which portal users must not see. --}}
+        @unless(auth()->user()?->isPortalUser())
+            <div class="notes"><div class="label">Notes</div><div class="value">{{ filled($token->remarks) ? $token->remarks : 'No notes recorded.' }}</div></div>
+        @endunless
     </div>
     <div class="footer">Verify this token against the central registry. Cancelled tokens remain in the audit record and are not valid for new processing.</div>
 </body>

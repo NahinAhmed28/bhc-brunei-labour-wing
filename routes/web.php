@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/password', [PortalPasswordController::class, 'edit'])->name('password.edit');
         Route::put('/password', [PortalPasswordController::class, 'update'])->name('password.update');
         Route::resource('tokens', PortalTokenController::class)->except('destroy');
+        Route::get('/tokens/{token}/pdf', [TokenController::class, 'pdf'])->name('tokens.pdf')->can('view', 'token');
         Route::post('/tokens/{token}/resubmit', [PortalTokenController::class, 'resubmit'])->name('tokens.resubmit')->can('resubmit', 'token');
         Route::post('/tokens/{token}/documents', [DocumentController::class, 'storeToken'])->name('tokens.documents.store')->can('uploadDocuments', 'token');
         Route::put('/tokens/{token}/documents/{document}', [DocumentController::class, 'updateToken'])->name('tokens.documents.update')->can('uploadDocuments', 'token');

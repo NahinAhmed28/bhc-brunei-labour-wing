@@ -23,6 +23,7 @@ class TokenJourneyService
         'required_visa_attestation' => 'Required visa attestations',
         'required_worker_changes' => 'Workers requiring change',
         'pre_selected' => 'Pre selected',
+        'portal_notes' => 'Note / Description',
     ];
 
     private const STAFF_FIELDS = [
@@ -70,9 +71,11 @@ class TokenJourneyService
         ]);
     }
 
-    public static function recordDocument(Token $token, Document $document, User $actor, ?Document $replaced = null): TokenActivity
+    /** $note is the portal user's Note / Description saved with this version. */
+    public static function recordDocument(Token $token, Document $document, User $actor, ?Document $replaced = null, ?string $note = null): TokenActivity
     {
         return self::record($token, TokenActivityEvent::DocumentUploaded, $actor, [
+            'note' => $note,
             'changes' => ['documents' => [[
                 'type' => $document->type, 'name' => $document->original_name,
                 'version' => (int) $document->version, 'replaced_version' => $replaced === null ? null : (int) $replaced->version,
@@ -138,7 +141,7 @@ class TokenJourneyService
     {
         DB::transaction(function () use ($token, $actor, $note): void {
             $token = Token::query()->lockForUpdate()->findOrFail($token->id);
-            abort_unless($actor->isPortalUser() && $actor->can('update', $token), 403);
+            abort_unless($actor->isPortalUser() && $actor->can('resubmit', $token), 403);
             $feedback = $token->openFeedback()->whereNull('resubmitted_at')->with('creator')->get();
             if ($feedback->isEmpty()) {
                 throw ValidationException::withMessages(['feedback' => 'There is no feedback waiting for resubmission.']);

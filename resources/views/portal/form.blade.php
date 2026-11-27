@@ -14,7 +14,7 @@
         $selectedCode = strtoupper($selectedCategory?->code ?? '');
     @endphp
 
-    <form method="post" action="{{ $token->exists ? route('portal.tokens.update', $token) : route('portal.tokens.store') }}" data-portal-demand-form>
+    <form method="post" action="{{ $token->exists ? route('portal.tokens.update', $token) : route('portal.tokens.store') }}" enctype="multipart/form-data" data-portal-demand-form>
         @csrf
         @if($token->exists) @method('put') @endif
         <div class="card mb-4">
@@ -79,13 +79,27 @@
                             <label class="form-check-label" for="portal-pre-selected">Workers are pre-selected</label>
                         </div>
                     </div>
+                    @unless($token->exists)
+                        <div class="col-12">
+                            <label class="form-label" for="portal-demand-letter">Demand letter PDF (optional)</label>
+                            <input class="form-control @error('demand_letter') is-invalid @enderror" id="portal-demand-letter" type="file" name="demand_letter" accept=".pdf,application/pdf">
+                            @error('demand_letter')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text">PDF only, up to 10 MB. After you submit, you can add or replace documents only if the High Commission sends the token back to you.</div>
+                        </div>
+                    @endunless
+                    <div class="col-12">
+                        <label class="form-label" for="portal-notes">Note / Description (optional)</label>
+                        <textarea class="form-control @error('portal_notes') is-invalid @enderror" id="portal-notes" name="portal_notes" rows="4" maxlength="5000">{{ old('portal_notes', $token->portal_notes) }}</textarea>
+                        @error('portal_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <div class="form-text">{{ $token->exists ? 'Tell the High Commission what you changed.' : 'Add anything that will help the High Commission review this application.' }}</div>
+                    </div>
                 </div>
             </div>
         </div>
         <div class="d-flex flex-wrap gap-3 align-items-center">
             <button class="btn btn-primary" type="submit">{{ $token->exists ? 'Save demand information' : 'Submit token' }}</button>
             <a class="btn btn-light" href="{{ $token->exists ? route('portal.tokens.show', $token) : route('portal.tokens.index') }}">Cancel</a>
-            <span class="small text-secondary">{{ $token->exists ? 'After addressing feedback, resubmit from the token page.' : 'Upload your documents on the next screen.' }}</span>
+            <span class="small text-secondary">{{ $token->exists ? 'After addressing feedback, resubmit from the token page.' : 'After you submit, the token is locked while the High Commission reviews it.' }}</span>
         </div>
     </form>
 @endsection

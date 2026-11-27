@@ -280,6 +280,13 @@
                     <textarea class="form-control" rows="3" name="remarks">{{ old('remarks', $token->remarks) }}</textarea>
                 </div>
 
+                @if($token->portal_notes)
+                    <div class="col-12">
+                        <div class="form-label">Note / Description from agency or company</div>
+                        <p class="form-control-plaintext text-break mb-0" style="white-space: pre-line">{{ $token->portal_notes }}</p>
+                    </div>
+                @endif
+
             </div>
         </div>
         <div class="card-footer bg-white p-3 text-end">

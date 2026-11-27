@@ -6,6 +6,7 @@ use App\Models\Token;
 use App\Models\TokenCategory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\File;
 
 class PortalTokenRequest extends FormRequest
 {
@@ -41,6 +42,27 @@ class PortalTokenRequest extends FormRequest
             'required_visa_attestation' => [Rule::excludeUnless($isVisa), Rule::requiredIf($isVisa), 'integer', 'min:1', 'max:10000'],
             'required_worker_changes' => [Rule::excludeUnless($isWorkerChange), Rule::requiredIf($isWorkerChange), 'integer', 'min:1', 'max:10000'],
             'pre_selected' => [Rule::excludeUnless($isDemand), 'nullable', 'boolean'],
+            'demand_letter' => $isUpdate
+                ? ['prohibited']
+                : ['nullable', File::types(['pdf'])->extensions(['pdf'])->max(10 * 1024)],
+            'portal_notes' => ['nullable', 'string', 'max:5000'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return ['portal_notes' => 'note / description'];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'demand_letter.mimes' => 'The demand letter must be a PDF.',
+            'demand_letter.extensions' => 'The demand letter must have a PDF extension.',
+            'demand_letter.max' => 'The demand letter may not be larger than 10 MB.',
+            'demand_letter.prohibited' => 'Upload a new document version from the token page.',
         ];
     }
 }

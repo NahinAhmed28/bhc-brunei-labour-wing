@@ -7,19 +7,158 @@ use App\Models\Company;
 use App\Models\Document;
 use App\Models\Role;
 use App\Models\Token;
+use App\Models\TokenActivity;
 use App\Models\TokenCategory;
+use App\Models\TokenFeedback;
 use App\Models\User;
 use App\Models\Worker;
+use App\TokenActivityEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\TestCase;
 
 class PortalTokenTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[TestWith(['agency'])]
+    #[TestWith(['company'])]
+    public function test_portal_users_can_submit_a_demand_letter_pdf_with_their_new_token(string $role): void
+    {
+        Storage::fake('local');
+        [$user, $company, $agency, $category] = $this->dependencies($role);
+
+        $response = $this->actingAs($user)->post(route('portal.tokens.store'), [
+            'company_id' => $company->id, 'agency_id' => $agency->id,
+            'token_category_id' => $category->id, 'demanded_workers' => 10,
+            'demand_letter' => UploadedFile::fake()->create('signed-demand.pdf', 100, 'application/pdf'),
+        ]);
+
+        $token = Token::sole();
+        $document = Document::sole();
+        $response->assertRedirect(route('portal.tokens.show', $token))->assertSessionHas('success', 'Token and demand letter submitted.');
+        $this->assertDatabaseHas('documents', [
+            'id' => $document->id, 'token_id' => $token->id, 'worker_id' => null,
+            'type' => 'demand-letter', 'version' => 1, 'original_name' => 'signed-demand.pdf',
+            'uploaded_by' => $user->id, 'mime_type' => 'application/pdf',
+        ]);
+        $this->assertNotNull($document->collection_key);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'upload-document', 'record_id' => (string) $document->id, 'user_id' => $user->id]);
+        $activity = TokenActivity::where('event', TokenActivityEvent::DocumentUploaded)->sole();
+        $this->assertSame($user->id, $activity->actor_id);
+        $this->assertSame($document->id, $activity->changes['documents'][0]['document_id']);
+        $this->assertSame(1, $activity->changes['documents'][0]['version']);
+        Storage::disk('local')->assertExists($document->path);
+    }
+
+    #[TestWith(['image.png', 'image/png', 10])]
+    #[TestWith(['letter.php', 'application/pdf', 10])]
+    #[TestWith(['letter.pdf', 'application/pdf', 10241])]
+    public function test_invalid_demand_letter_uploads_do_not_create_tokens_or_files(string $name, string $mime, int $size): void
+    {
+        Storage::fake('local');
+        [$user, $company, $agency, $category] = $this->dependencies();
+
+        $this->actingAs($user)->post(route('portal.tokens.store'), [
+            'company_id' => $company->id, 'token_category_id' => $category->id,
+            'demanded_workers' => 10,
+            'demand_letter' => UploadedFile::fake()->create($name, $size, $mime),
+        ])->assertSessionHasErrors('demand_letter');
+
+        $this->assertDatabaseCount('tokens', 0);
+        $this->assertDatabaseCount('documents', 0);
+        $this->assertDatabaseCount('token_activities', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_failed_document_activity_rolls_back_submission_and_removes_the_uploaded_file(): void
+    {
+        Storage::fake('local');
+        Exceptions::fake();
+        [$user, $company, $agency, $category] = $this->dependencies();
+        TokenActivity::creating(function (TokenActivity $activity): void {
+            if ($activity->event === TokenActivityEvent::DocumentUploaded) {
+                throw new RuntimeException('Document activity could not be recorded.');
+            }
+        });
+
+        try {
+            $this->actingAs($user)->post(route('portal.tokens.store'), [
+                'company_id' => $company->id, 'token_category_id' => $category->id,
+                'demanded_workers' => 10,
+                'demand_letter' => UploadedFile::fake()->create('letter.pdf', 10, 'application/pdf'),
+            ])->assertInternalServerError();
+        } finally {
+            Event::forget('eloquent.creating: '.TokenActivity::class);
+        }
+
+        Exceptions::assertReported(RuntimeException::class);
+        $this->assertDatabaseCount('tokens', 0);
+        $this->assertDatabaseCount('documents', 0);
+        $this->assertDatabaseCount('token_activities', 0);
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_demand_letter_on_a_token_edit_requires_the_existing_document_version_flow(): void
+    {
+        Storage::fake('local');
+        [$user, $company, $agency, $category] = $this->dependencies();
+        $token = $this->token($user, $company, $agency, $category);
+        $this->sendBack($token);
+
+        $this->actingAs($user)->put(route('portal.tokens.update', $token), [
+            'token_category_id' => $category->id, 'demanded_workers' => 20,
+            'demand_letter' => UploadedFile::fake()->create('letter.pdf', 10, 'application/pdf'),
+        ])->assertSessionHasErrors(['demand_letter' => 'Upload a new document version from the token page.']);
+
+        $this->assertSame(10, $token->fresh()->demanded_workers);
+        $this->assertDatabaseCount('documents', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_portal_submission_saves_the_optional_note_description(): void
+    {
+        [$user, $company, $agency, $category] = $this->dependencies();
+
+        $this->actingAs($user)->post(route('portal.tokens.store'), [
+            'company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => 10,
+            'portal_notes' => 'Workers will travel in two groups.',
+        ])->assertRedirect();
+
+        $this->assertSame('Workers will travel in two groups.', Token::sole()->portal_notes);
+    }
+
+    public function test_note_description_longer_than_5000_characters_is_rejected_on_submission(): void
+    {
+        [$user, $company, $agency, $category] = $this->dependencies();
+
+        $response = $this->actingAs($user)->post(route('portal.tokens.store'), [
+            'company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => 10,
+            'portal_notes' => str_repeat('a', 5001),
+        ]);
+
+        $response->assertSessionHasErrors(['portal_notes' => 'The note / description field must not be greater than 5000 characters.']);
+        $this->assertDatabaseCount('tokens', 0);
+    }
+
+    public function test_agency_users_can_choose_another_active_company_on_creation(): void
+    {
+        [$user, $company, $agency, $category] = $this->dependencies();
+        $chosenCompany = Company::create(['name' => 'Chosen active company', 'is_active' => true]);
+
+        $this->actingAs($user)->post(route('portal.tokens.store'), [
+            'company_id' => $chosenCompany->id, 'token_category_id' => $category->id, 'demanded_workers' => 10,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('tokens', ['company_id' => $chosenCompany->id, 'agency_id' => $agency->id]);
+    }
 
     #[TestWith(['agency'])]
     #[TestWith(['company'])]
@@ -95,6 +234,7 @@ class PortalTokenTest extends TestCase
     {
         [$user, $company, $agency, $category] = $this->dependencies($role);
         $token = $this->token($user, $company, $agency, $category);
+        $this->sendBack($token);
         $otherCompany = Company::create(['name' => 'Other company']);
         $otherAgency = Agency::create(['name' => 'Other agency']);
 
@@ -203,6 +343,7 @@ class PortalTokenTest extends TestCase
         Storage::fake('local');
         [$user, $company, $agency, $category] = $this->dependencies();
         $token = $this->token($user, $company, $agency, $category, ['file_status' => $status, 'cancelled_at' => $cancelled ? now() : null]);
+        $this->sendBack($token);
         $document = $this->document($token, $user);
 
         $this->actingAs($user)->get(route('portal.tokens.show', $token))->assertOk();
@@ -221,6 +362,7 @@ class PortalTokenTest extends TestCase
         Storage::fake('local');
         [$user, $company, $agency, $category] = $this->dependencies();
         $token = $this->token($user, $company, $agency, $category);
+        $this->sendBack($token);
         $other = $this->token($user, $company, Agency::create(['name' => 'Other agency']), $category);
         $otherDocument = $this->document($other, $user);
         $data = ['type' => 'demand-letter', 'file' => UploadedFile::fake()->create('demand.pdf', 10, 'application/pdf')];
@@ -242,6 +384,7 @@ class PortalTokenTest extends TestCase
     {
         [$portal, $company, $agency, $category] = $this->dependencies();
         $token = $this->token($portal, $company, $agency, $category);
+        $this->sendBack($token);
         foreach (['super-admin', 'administrator', 'data-entry', 'viewer'] as $roleName) {
             $role = Role::firstOrCreate(['name' => $roleName], ['label' => $roleName]);
             $staff = User::factory()->create(['role_id' => $role->id]);
@@ -276,6 +419,15 @@ class PortalTokenTest extends TestCase
             'token_number' => 'PORTAL-'.fake()->unique()->numerify('########'),
             'company_id' => $company->id, 'agency_id' => $agency->id, 'token_category_id' => $category->id,
             'received_on' => today(), 'demanded_workers' => 10, 'created_by' => $user->id, 'submitted_via' => 'portal',
+        ]);
+    }
+
+    /** Open feedback from the High Commission, which reopens the token for portal changes. */
+    private function sendBack(Token $token): TokenFeedback
+    {
+        return TokenFeedback::create([
+            'token_id' => $token->id, 'round' => 1, 'message' => 'Please update the demand letter.',
+            'created_by' => User::factory()->create()->id,
         ]);
     }
 
