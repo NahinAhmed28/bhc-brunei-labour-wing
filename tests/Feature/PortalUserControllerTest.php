@@ -20,18 +20,18 @@ class PortalUserControllerTest extends TestCase
 
     #[TestWith(['super-admin'])]
     #[TestWith(['administrator'])]
-    public function test_administrators_get_the_menu_item_and_a_list_of_only_agency_and_company_logins(string $role): void
+    public function test_administrators_get_the_menu_item_and_a_list_of_only_agency_logins(string $role): void
     {
         $admin = $this->staff($role);
         $agencyLogin = $this->portalUser('agency', $this->agency(), ['email' => 'agency-login@example.com']);
-        $companyLogin = $this->portalUser('company', Company::create(['name' => 'Harbour Company', 'is_active' => true]), ['email' => 'company-login@example.com']);
+        $companyLogin = $this->portalUser('company', $this->company(), ['email' => 'company-login@example.com']);
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertSee('href="'.route('portal-users.index').'"', false)
-            ->assertSeeText('Agency & Company Users');
+            ->assertSeeText('Agency Users');
         $this->get(route('portal-users.index'))
             ->assertSeeText($agencyLogin->email)
-            ->assertSeeText($companyLogin->email)
+            ->assertDontSeeText($companyLogin->email)
             ->assertSeeText('Dhaka Agency')
             ->assertDontSeeText($admin->email);
     }
@@ -45,7 +45,7 @@ class PortalUserControllerTest extends TestCase
 
         $this->get(route('dashboard'))->assertDontSee('href="'.route('portal-users.index').'"', false);
         $this->get(route('portal-users.index'))->assertForbidden();
-        $this->post(route('portal-users.store'), $this->loginData('agency', $this->agency('Second Agency')))->assertForbidden();
+        $this->post(route('portal-users.store'), $this->loginData($this->agency('Second Agency')))->assertForbidden();
         $this->delete(route('portal-users.destroy', $login))->assertForbidden();
         $this->assertNotSoftDeleted($login);
     }
@@ -62,7 +62,7 @@ class PortalUserControllerTest extends TestCase
         $agency = $this->agency();
         $admin = $this->staff('administrator');
 
-        $response = $this->actingAs($admin)->post(route('portal-users.store'), ['email' => 'New.Login@Example.com'] + $this->loginData('agency', $agency));
+        $response = $this->actingAs($admin)->post(route('portal-users.store'), ['email' => 'New.Login@Example.com'] + $this->loginData($agency));
 
         $login = User::where('email', 'new.login@example.com')->sole();
         $response->assertRedirect(route('portal-users.show', $login))->assertSessionHas('success', 'Portal login created.');
@@ -76,15 +76,16 @@ class PortalUserControllerTest extends TestCase
         $this->assertArrayNotHasKey('password', $audit->new_values);
     }
 
-    public function test_a_company_login_is_created_for_a_company(): void
+    public function test_a_login_cannot_be_linked_to_a_company(): void
     {
-        $company = Company::create(['name' => 'Harbour Company', 'is_active' => true]);
+        $company = $this->company();
+        $agency = $this->agency();
 
-        $this->actingAs($this->staff('super-admin'))->post(route('portal-users.store'), $this->loginData('company', $company))->assertSessionHasNoErrors();
+        $this->actingAs($this->staff('super-admin'))->post(route('portal-users.store'), ['company_id' => $company->id] + $this->loginData($agency))
+            ->assertSessionHasErrors(['company_id' => 'Portal logins can only be linked to an agency.']);
 
-        $login = User::where('company_id', $company->id)->sole();
-        $this->assertTrue($login->isCompany());
-        $this->assertNull($login->agency_id);
+        $this->assertFalse(User::where('company_id', $company->id)->exists());
+        $this->assertFalse($agency->portalUser()->exists());
     }
 
     public function test_each_agency_has_one_login_and_emails_are_unique_regardless_of_case(): void
@@ -93,9 +94,9 @@ class PortalUserControllerTest extends TestCase
         $this->portalUser('agency', $agency, ['email' => 'taken@example.com']);
         $this->actingAs($this->staff('administrator'));
 
-        $this->post(route('portal-users.store'), $this->loginData('agency', $agency))
+        $this->post(route('portal-users.store'), $this->loginData($agency))
             ->assertSessionHasErrors(['agency_id' => 'This agency already has a portal login.']);
-        $this->post(route('portal-users.store'), ['email' => 'TAKEN@example.com'] + $this->loginData('agency', $this->agency('Second Agency')))
+        $this->post(route('portal-users.store'), ['email' => 'TAKEN@example.com'] + $this->loginData($this->agency('Second Agency')))
             ->assertSessionHasErrors(['email' => 'This email address is already used by another user.']);
 
         $this->assertSame(1, User::whereNotNull('agency_id')->count());
@@ -143,7 +144,7 @@ class PortalUserControllerTest extends TestCase
         $this->assertFalse($deleted->is_active);
         $this->assertSame('operator@example.com', AuditLog::where('action', 'delete')->where('module', 'portal-access')->sole()->old_values['email']);
         $this->get(route('tokens.show', $token))->assertSeeText('Agency Operator');
-        $this->post(route('portal-users.store'), ['email' => 'operator@example.com'] + $this->loginData('agency', $agency))->assertSessionHasNoErrors();
+        $this->post(route('portal-users.store'), ['email' => 'operator@example.com'] + $this->loginData($agency))->assertSessionHasNoErrors();
         $this->post(route('logout'));
         $this->post(route('login.attempt'), ['email' => $deleted->email, 'password' => 'Portal password 123'])->assertSessionHasErrors('email');
         $this->assertGuest();
@@ -159,15 +160,14 @@ class PortalUserControllerTest extends TestCase
         $this->get(route('portal-users.create'))
             ->assertSee('<option value="'.$freeAgency->id.'"', false)
             ->assertDontSee('<option value="'.$linkedAgency->id.'"', false)
-            ->assertSee('name="account_type"', false);
+            ->assertDontSee('name="company_id"', false);
         $this->get(route('portal-users.show', $login))
             ->assertSeeText('operator@example.com')
             ->assertSeeText('Dhaka Agency')
             ->assertSee('action="'.route('portal-users.destroy', $login).'"', false);
         $this->get(route('portal-users.edit', $login))
             ->assertSeeText('Dhaka Agency')
-            ->assertDontSee('name="agency_id"', false)
-            ->assertDontSee('name="account_type"', false);
+            ->assertDontSee('name="agency_id"', false);
     }
 
     public function test_the_list_asks_for_confirmation_before_deleting(): void
@@ -189,9 +189,32 @@ class PortalUserControllerTest extends TestCase
         $this->assertNotSoftDeleted($staff);
     }
 
+    public function test_a_retired_company_login_can_be_viewed_and_deleted_but_not_edited(): void
+    {
+        $companyLogin = $this->portalUser('company', $this->company(), ['email' => 'harbour@example.com']);
+        $this->actingAs($this->staff('super-admin'));
+
+        $this->get(route('users.edit', $companyLogin))->assertRedirect(route('portal-users.show', $companyLogin));
+        $this->get(route('portal-users.show', $companyLogin))->assertOk()
+            ->assertSeeText('Retired company portal login')
+            ->assertDontSee('href="'.route('portal-users.edit', $companyLogin).'"', false);
+        $this->get(route('portal-users.edit', $companyLogin))->assertNotFound();
+        $this->put(route('portal-users.update', $companyLogin), ['name' => 'Changed', 'email' => 'harbour@example.com'])->assertNotFound();
+
+        $this->delete(route('portal-users.destroy', $companyLogin))->assertRedirect(route('portal-users.index'));
+        $this->assertSoftDeleted($companyLogin);
+        $this->assertNull($companyLogin->fresh()->company_id);
+        $this->assertFalse(User::withTrashed()->where('email', 'harbour@example.com')->exists());
+    }
+
     private function agency(string $name = 'Dhaka Agency'): Agency
     {
         return Agency::create(['name' => $name, 'email' => str($name)->slug().'@example.com', 'is_active' => true]);
+    }
+
+    private function company(): Company
+    {
+        return Company::create(['name' => 'Harbour Company', 'is_active' => true]);
     }
 
     /** @param array<string, mixed> $attributes */
@@ -209,10 +232,10 @@ class PortalUserControllerTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function loginData(string $type, Agency|Company $record): array
+    private function loginData(Agency $agency): array
     {
         return [
-            'account_type' => $type, $type.'_id' => $record->id, 'name' => $record->name, 'email' => 'login-'.$record->id.'@example.com',
+            'agency_id' => $agency->id, 'name' => $agency->name, 'email' => 'login-'.$agency->id.'@example.com',
             'password' => 'Portal password 123', 'password_confirmation' => 'Portal password 123', 'is_active' => '1',
         ];
     }

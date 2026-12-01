@@ -55,7 +55,7 @@ class TokenJourneyTest extends TestCase
         $feedback = TokenFeedback::sole();
         $sentBack = $token->activities()->where('event', TokenActivityEvent::FeedbackSent)->sole();
         $this->assertSame($agency->id, $sentBack->to_agency_id);
-        $this->assertSame($company->id, $sentBack->to_company_id);
+        $this->assertNull($sentBack->to_company_id);
         $this->assertSame($feedback->id, $sentBack->token_feedback_id);
         $this->assertDatabaseHas('token_status_histories', ['token_id' => $token->id, 'new_value' => 'returned', 'note' => $feedback->message]);
 

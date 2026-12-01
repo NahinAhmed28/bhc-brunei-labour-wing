@@ -26,7 +26,7 @@ class Token extends Model
     protected $guarded = [];
 
     /**
-     * Portal drafts belong to the agency or company until they are submitted, so staff pages,
+     * Portal drafts belong to the agency until they are submitted, so staff pages,
      * reports, counts and the Applicant Entry sync never see them. Portal code opts in with withDrafts().
      */
     protected static function booted(): void
@@ -108,14 +108,12 @@ class Token extends Model
     {
         if ($user->isAgency() && $user->agency_id) {
             $query->where('agency_id', $user->agency_id);
-        } elseif ($user->isCompany() && $user->company_id) {
-            $query->where('company_id', $user->company_id);
         } else {
             $query->whereRaw('0 = 1');
         }
     }
 
-    /** Accepted, rejected and cancelled tokens are final, so the agency or company cannot change them. */
+    /** Accepted, rejected and cancelled tokens are final, so the agency cannot change them. */
     public function isPortalLocked(): bool
     {
         return $this->accepted_at !== null || $this->file_status === 'approved'
@@ -182,7 +180,7 @@ class Token extends Model
         return $this->submitted_at ?? $this->created_at;
     }
 
-    /** Whether the High Commission sent the token back with feedback that the agency or company has not resubmitted yet. */
+    /** Whether the High Commission sent the token back with feedback that the agency has not resubmitted yet. */
     public function isSentBackForUpdate(): bool
     {
         if ($this->relationLoaded('feedback')) {
@@ -219,11 +217,6 @@ class Token extends Model
                 : ($this->relationLoaded('activities')
                 ? $this->activities->contains('event', TokenActivityEvent::Resubmitted)
                 : $this->activities()->where('event', TokenActivityEvent::Resubmitted)->exists())));
-    }
-
-    public function portalSubmitterLabel(): string
-    {
-        return $this->creator?->isCompany() ? 'company' : 'agency';
     }
 
     public static function randomNumber(TokenCategory $category): string
@@ -344,7 +337,7 @@ class Token extends Model
         return $this->belongsTo(User::class, 'payment_verified_by')->withTrashed();
     }
 
-    /** Deleted agency and company logins keep their name on the tokens they created. */
+    /** Deleted agency logins keep their name on the tokens they created. */
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by')->withTrashed();

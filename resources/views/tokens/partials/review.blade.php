@@ -77,7 +77,7 @@
                                         </select>
                                     </div>
                                     <div class="col-sm-7">
-                                        <label class="form-label small mb-1" for="review-{{ $requirement->id }}-remark">Remark for the agency or company</label>
+                                        <label class="form-label small mb-1" for="review-{{ $requirement->id }}-remark">Remark for the agency</label>
                                         <input class="form-control form-control-sm{{ $errors->has($field.'.remark') ? ' is-invalid' : '' }}" id="review-{{ $requirement->id }}-remark" name="items[{{ $requirement->id }}][remark]" value="{{ old($field.'.remark', $item?->remark) }}" maxlength="2000">
                                     </div>
                                     @if($requirement->requires_original_verification)
@@ -139,14 +139,14 @@
             <label class="form-label" for="review-decision-note">Decision note</label>
             <textarea class="form-control mb-1{{ $errors->has('decision_note') ? ' is-invalid' : '' }}" id="review-decision-note" name="decision_note" rows="3" maxlength="5000">{{ old('decision_note') }}</textarea>
             @error('decision_note')<div class="invalid-feedback">{{ $message }}</div>@enderror
-            <div class="form-text mb-3">Required to return or reject the application. The agency or company sees this note, and the remarks above.</div>
+            <div class="form-text mb-3">Required to return or reject the application. The agency sees this note, and the remarks above.</div>
 
             <div class="d-flex flex-wrap gap-2">
                 <button class="btn btn-outline-primary" type="submit" name="decision" value="save">Save review</button>
                 @unless($token->isPortalLocked())
                     <button class="btn btn-success" type="submit" name="decision" value="approve"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Approve</button>
                     <button class="btn btn-warning" type="submit" name="decision" value="return"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Return for correction</button>
-                    <button class="btn btn-outline-danger" type="submit" name="decision" value="reject" data-review-confirm="Reject this application? The agency or company will not be able to change it."><i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Reject</button>
+                    <button class="btn btn-outline-danger" type="submit" name="decision" value="reject" data-review-confirm="Reject this application? The agency will not be able to change it."><i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Reject</button>
                 @endunless
             </div>
             @if($token->isPortalLocked())

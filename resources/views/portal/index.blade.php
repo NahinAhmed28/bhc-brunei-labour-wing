@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between gap-3 align-items-end mb-4">
         <div>
             <h1 class="page-title">My tokens</h1>
-            <p class="page-lead mb-0">Demand submissions linked to your {{ auth()->user()->isAgency() ? 'agency' : 'company' }}.</p>
+            <p class="page-lead mb-0">Demand submissions linked to your agency.</p>
         </div>
         <a class="btn btn-primary" href="{{ route('portal.tokens.create') }}"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>New token</a>
     </div>

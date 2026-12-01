@@ -15,93 +15,96 @@ class PortalAccountTest extends TestCase
 {
     use RefreshDatabase;
 
-    #[TestWith(['agency', 'administrator'])]
-    #[TestWith(['company', 'administrator'])]
-    #[TestWith(['agency', 'super-admin'])]
-    #[TestWith(['company', 'super-admin'])]
-    public function test_admin_creates_one_hashed_login_from_saved_email(string $kind, string $adminRole): void
+    #[TestWith(['administrator'])]
+    #[TestWith(['super-admin'])]
+    public function test_admin_creates_one_hashed_login_from_saved_email(string $adminRole): void
     {
         $admin = $this->staff($adminRole);
-        $record = $this->record($kind);
+        $agency = $this->agency();
 
-        $this->actingAs($admin)->post(route($this->routePrefix($kind).'.portal.store', $record), $this->passwordData())
+        $this->actingAs($admin)->post(route('agencies.portal.store', $agency), $this->passwordData())
             ->assertRedirect()->assertSessionHas('success', 'Portal login created.');
 
-        $user = $record->portalUser()->firstOrFail();
-        $this->assertSame($record->email, $user->email);
-        $this->assertSame($kind, $user->role->name);
-        $this->assertSame($record->id, $user->{$kind.'_id'});
-        $this->assertNull($user->{$kind === 'agency' ? 'company_id' : 'agency_id'});
+        $user = $agency->portalUser()->firstOrFail();
+        $this->assertSame($agency->email, $user->email);
+        $this->assertSame('agency', $user->role->name);
+        $this->assertSame($agency->id, $user->agency_id);
+        $this->assertNull($user->company_id);
         $this->assertTrue(Hash::check('Portal password 123', $user->password));
         $this->assertDatabaseHas('audit_logs', ['module' => 'portal-access', 'action' => 'create', 'record_id' => (string) $user->id, 'user_id' => $admin->id]);
 
-        $this->post(route($this->routePrefix($kind).'.portal.store', $record), $this->passwordData())
-            ->assertSessionHasErrors(['portal_access' => 'This record already has a portal login.']);
-        $this->assertSame(1, $record->portalUser()->count());
+        $this->post(route('agencies.portal.store', $agency), $this->passwordData())
+            ->assertSessionHasErrors(['portal_access' => 'This agency already has a portal login.']);
+        $this->assertSame(1, $agency->portalUser()->count());
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_creation_requires_saved_email_and_rejects_any_existing_user_email(string $kind): void
+    public function test_creation_requires_saved_email_and_rejects_any_existing_user_email(): void
     {
-        $record = $this->record($kind, ['email' => null]);
-        $this->actingAs($this->staff())->post(route($this->routePrefix($kind).'.portal.store', $record), $this->passwordData())
-            ->assertSessionHasErrors(['portal_access' => 'Save an email address on this record before creating a portal login.']);
-        $this->assertFalse($record->portalUser()->exists());
+        $agency = $this->agency(['email' => null]);
+        $this->actingAs($this->staff())->post(route('agencies.portal.store', $agency), $this->passwordData())
+            ->assertSessionHasErrors(['portal_access' => 'Save an email address on this agency before creating a portal login.']);
+        $this->assertFalse($agency->portalUser()->exists());
 
         User::factory()->create(['email' => 'shared@example.com']);
-        $record->update(['email' => 'SHARED@example.com']);
+        $agency->update(['email' => 'SHARED@example.com']);
 
-        $this->post(route($this->routePrefix($kind).'.portal.store', $record), $this->passwordData())
+        $this->post(route('agencies.portal.store', $agency), $this->passwordData())
             ->assertSessionHasErrors(['portal_access' => 'This email address is already used by another user.']);
-        $this->assertFalse($record->portalUser()->exists());
+        $this->assertFalse($agency->portalUser()->exists());
     }
 
     #[TestWith(['short', 'short', 'The password field must be at least 8 characters.'])]
     #[TestWith(['Portal password 123', 'Different password', 'The password field confirmation does not match.'])]
     public function test_admin_password_requires_minimum_length_and_confirmation(string $password, string $confirmation, string $message): void
     {
-        $record = $this->record('agency');
+        $agency = $this->agency();
 
-        $this->actingAs($this->staff())->post(route('agencies.portal.store', $record), ['password' => $password, 'password_confirmation' => $confirmation])
+        $this->actingAs($this->staff())->post(route('agencies.portal.store', $agency), ['password' => $password, 'password_confirmation' => $confirmation])
             ->assertSessionHasErrors(['password' => $message]);
 
-        $this->assertFalse($record->portalUser()->exists());
+        $this->assertFalse($agency->portalUser()->exists());
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_admin_resets_password_and_login_email_stays_locked_after_master_edit(string $kind): void
+    public function test_admin_resets_password_and_login_email_stays_locked_after_master_edit(): void
     {
-        $portalUser = $this->portalUser($kind);
-        $record = $portalUser->{$kind};
-        $routePrefix = $this->routePrefix($kind);
+        $portalUser = $this->portalUser();
+        $agency = $portalUser->agency;
         $admin = $this->staff();
 
-        $this->actingAs($admin)->put(route($routePrefix.'.update', $record), ['name' => $record->name, 'email' => 'changed@example.com', 'is_active' => true])
+        $this->actingAs($admin)->put(route('agencies.update', $agency), ['name' => $agency->name, 'email' => 'changed@example.com', 'is_active' => true])
             ->assertRedirect();
-        $this->assertSame('changed@example.com', $record->fresh()->email);
+        $this->assertSame('changed@example.com', $agency->fresh()->email);
         $this->assertSame('portal@example.com', $portalUser->fresh()->email);
-        $this->get(route($routePrefix.'.edit', $record))->assertSee('This login still uses portal@example.com.');
+        $this->get(route('agencies.edit', $agency))->assertSee('This login still uses portal@example.com.');
 
-        $this->put(route($routePrefix.'.portal.password', $record), $this->passwordData('Reset password 456'))
+        $this->put(route('agencies.portal.password', $agency), $this->passwordData('Reset password 456'))
             ->assertRedirect()->assertSessionHas('success', 'Portal password reset.');
         $this->assertTrue(Hash::check('Reset password 456', $portalUser->fresh()->password));
         $this->assertDatabaseHas('audit_logs', ['module' => 'portal-access', 'action' => 'reset-password', 'record_id' => (string) $portalUser->id]);
 
-        $this->put(route($routePrefix.'.portal.password', $record), $this->passwordData() + ['email' => 'hijack@example.com'])
+        $this->put(route('agencies.portal.password', $agency), $this->passwordData() + ['email' => 'hijack@example.com'])
             ->assertSessionHasErrors(['email' => 'The portal login email is locked and cannot be changed.']);
         $this->assertSame('portal@example.com', $portalUser->fresh()->email);
         $this->assertTrue(Hash::check('Reset password 456', $portalUser->fresh()->password));
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_admin_activates_and_deactivates_portal_login_with_audit(string $kind): void
+    public function test_company_edit_page_has_no_portal_access_panel(): void
     {
-        $portalUser = $this->portalUser($kind);
-        $record = $portalUser->{$kind};
-        $route = route($this->routePrefix($kind).'.portal.status', $record);
+        $company = $this->company();
+        $this->companyUser($company);
+
+        $this->actingAs($this->staff())->get(route('agencies.edit', $this->agency()))
+            ->assertOk()->assertSee('id="portal-access-title"', false);
+        $this->get(route('companies.edit', $company))
+            ->assertOk()
+            ->assertDontSee('id="portal-access-title"', false)
+            ->assertDontSeeText('Create login');
+    }
+
+    public function test_admin_activates_and_deactivates_portal_login_with_audit(): void
+    {
+        $portalUser = $this->portalUser();
+        $route = route('agencies.portal.status', $portalUser->agency);
 
         $this->actingAs($this->staff())->patch($route, ['is_active' => false])->assertRedirect();
         $this->assertFalse($portalUser->fresh()->is_active);
@@ -112,11 +115,9 @@ class PortalAccountTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['module' => 'portal-access', 'action' => 'activate', 'record_id' => (string) $portalUser->id]);
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_portal_login_uses_existing_login_and_ignores_staff_intended_url(string $kind): void
+    public function test_portal_login_uses_existing_login_and_ignores_staff_intended_url(): void
     {
-        $portalUser = $this->portalUser($kind);
+        $portalUser = $this->portalUser();
 
         $this->withSession(['url.intended' => route('tokens.index')])->post(route('login.attempt'), ['email' => $portalUser->email, 'password' => 'Portal password 123'])
             ->assertRedirect(route('portal.dashboard'));
@@ -125,37 +126,46 @@ class PortalAccountTest extends TestCase
         $this->assertDatabaseHas('login_attempts', ['email' => $portalUser->email, 'successful' => true]);
     }
 
-    #[TestWith(['agency', 'user'])]
-    #[TestWith(['company', 'user'])]
-    #[TestWith(['agency', 'parent'])]
-    #[TestWith(['company', 'parent'])]
-    #[TestWith(['agency', 'deleted'])]
-    #[TestWith(['company', 'deleted'])]
-    public function test_inactive_or_deleted_account_owner_cannot_log_in(string $kind, string $inactive): void
+    #[TestWith(['user'])]
+    #[TestWith(['parent'])]
+    #[TestWith(['deleted'])]
+    public function test_inactive_or_deleted_account_owner_cannot_log_in(string $inactive): void
     {
-        $portalUser = $this->portalUser($kind);
+        $portalUser = $this->portalUser();
         if ($inactive === 'user') {
             $portalUser->update(['is_active' => false]);
         } elseif ($inactive === 'deleted') {
-            $portalUser->{$kind}->delete();
+            $portalUser->agency->delete();
         } else {
-            $portalUser->{$kind}->update(['is_active' => false]);
+            $portalUser->agency->update(['is_active' => false]);
         }
 
         $this->post(route('login.attempt'), ['email' => $portalUser->email, 'password' => 'Portal password 123'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors(['email' => 'This account or its agency is inactive.']);
 
         $this->assertGuest();
         $this->assertDatabaseHas('login_attempts', ['email' => $portalUser->email, 'successful' => false]);
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_parent_deactivation_blocks_an_existing_portal_session(string $kind): void
+    public function test_company_login_cannot_sign_in_or_use_an_existing_session(): void
     {
-        $portalUser = $this->portalUser($kind);
+        $companyUser = $this->companyUser($this->company());
+
+        $this->post(route('login.attempt'), ['email' => $companyUser->email, 'password' => 'Portal password 123'])
+            ->assertSessionHasErrors(['email' => 'Company portal logins are no longer available.']);
+
+        $this->assertGuest();
+        $this->assertDatabaseHas('login_attempts', ['email' => $companyUser->email, 'successful' => false]);
+
+        $this->actingAs($companyUser)->get(route('portal.dashboard'))->assertForbidden();
+        $this->get(route('dashboard'))->assertForbidden();
+    }
+
+    public function test_parent_deactivation_blocks_an_existing_portal_session(): void
+    {
+        $portalUser = $this->portalUser();
         $this->actingAs($portalUser);
-        $portalUser->{$kind}->update(['is_active' => false]);
+        $portalUser->agency->update(['is_active' => false]);
 
         $this->get(route('portal.dashboard'))->assertForbidden();
         $this->post(route('logout'))->assertRedirect(route('login'));
@@ -164,7 +174,7 @@ class PortalAccountTest extends TestCase
 
     public function test_portal_user_changes_only_password_and_must_supply_current_password(): void
     {
-        $portalUser = $this->portalUser('agency');
+        $portalUser = $this->portalUser();
 
         $this->actingAs($portalUser)->put(route('portal.password.update'), $this->passwordData('New password 456') + ['current_password' => 'incorrect'])
             ->assertRedirect()->assertSessionHasErrors('current_password');
@@ -190,16 +200,16 @@ class PortalAccountTest extends TestCase
     #[TestWith(['viewer'])]
     public function test_non_admin_staff_cannot_manage_portal_access(string $role): void
     {
-        $record = $this->record('agency');
-        $this->actingAs($this->staff($role))->post(route('agencies.portal.store', $record), $this->passwordData())->assertForbidden();
-        $this->put(route('agencies.portal.password', $record), $this->passwordData())->assertForbidden();
-        $this->patch(route('agencies.portal.status', $record), ['is_active' => true])->assertForbidden();
-        $this->assertFalse($record->portalUser()->exists());
+        $agency = $this->agency();
+        $this->actingAs($this->staff($role))->post(route('agencies.portal.store', $agency), $this->passwordData())->assertForbidden();
+        $this->put(route('agencies.portal.password', $agency), $this->passwordData())->assertForbidden();
+        $this->patch(route('agencies.portal.status', $agency), ['is_active' => true])->assertForbidden();
+        $this->assertFalse($agency->portalUser()->exists());
     }
 
     public function test_generic_user_management_cannot_change_portal_identity_or_create_unlinked_accounts(): void
     {
-        $portalUser = $this->portalUser('agency');
+        $portalUser = $this->portalUser();
         $superAdmin = $this->staff('super-admin');
 
         $this->actingAs($superAdmin)->put(route('users.update', $portalUser), ['name' => 'Changed name', 'email' => 'changed@example.com', 'role_id' => $superAdmin->role_id])
@@ -218,12 +228,12 @@ class PortalAccountTest extends TestCase
 
     public function test_portal_creation_rejects_request_email_instead_of_changing_saved_login(): void
     {
-        $record = $this->record('agency');
+        $agency = $this->agency();
 
-        $this->actingAs($this->staff())->post(route('agencies.portal.store', $record), $this->passwordData() + ['email' => 'different@example.com'])
+        $this->actingAs($this->staff())->post(route('agencies.portal.store', $agency), $this->passwordData() + ['email' => 'different@example.com'])
             ->assertSessionHasErrors('email');
 
-        $this->assertFalse($record->portalUser()->exists());
+        $this->assertFalse($agency->portalUser()->exists());
     }
 
     private function staff(string $name = 'administrator'): User
@@ -232,30 +242,41 @@ class PortalAccountTest extends TestCase
     }
 
     /** @param array<string, mixed> $attributes */
-    private function record(string $kind, array $attributes = []): Agency|Company
+    private function agency(array $attributes = []): Agency
     {
-        $model = $kind === 'agency' ? Agency::class : Company::class;
-
-        return $model::create($attributes + ['name' => 'Portal Business', 'email' => 'portal@example.com', 'is_active' => true]);
+        return Agency::create($attributes + ['name' => 'Portal Business', 'email' => 'portal@example.com', 'is_active' => true]);
     }
 
-    private function portalUser(string $kind): User
+    private function company(): Company
     {
-        $record = $this->record($kind);
+        return Company::create(['name' => 'Portal Company', 'email' => 'company@example.com', 'is_active' => true]);
+    }
+
+    private function portalUser(): User
+    {
+        $agency = $this->agency();
 
         return User::factory()->create([
-            'name' => $record->name,
-            'email' => $record->email,
-            'role_id' => Role::where('name', $kind)->firstOrFail()->id,
-            $kind.'_id' => $record->id,
+            'name' => $agency->name,
+            'email' => $agency->email,
+            'role_id' => Role::where('name', 'agency')->firstOrFail()->id,
+            'agency_id' => $agency->id,
             'password' => 'Portal password 123',
             'is_active' => true,
         ]);
     }
 
-    private function routePrefix(string $kind): string
+    /** A login on the retired company portal role, linked to an active company. */
+    private function companyUser(Company $company): User
     {
-        return $kind === 'agency' ? 'agencies' : 'companies';
+        return User::factory()->create([
+            'name' => $company->name,
+            'email' => $company->email,
+            'role_id' => Role::where('name', 'company')->firstOrFail()->id,
+            'company_id' => $company->id,
+            'password' => 'Portal password 123',
+            'is_active' => true,
+        ]);
     }
 
     /** @return array{password: string, password_confirmation: string} */

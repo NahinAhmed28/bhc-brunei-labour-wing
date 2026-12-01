@@ -6,4 +6,4 @@ paths:
 # Portal Users
 
 ## Soft-delete portal logins and release their identifiers
-"Agency & Company Users" deletes a login by tombstoning its email, clearing agency_id/company_id and soft-deleting it, so tokens and history keep their author while the email and record can get a new login. The linked agency or company is fixed once the login exists. Relations that show who created or changed something use withTrashed().
+"Agency Users" deletes a login by tombstoning its email, clearing agency_id/company_id and soft-deleting it, so tokens and history keep their author while the email and agency can get a new login. The linked agency is fixed once the login exists. Relations that show who created or changed something use withTrashed().

@@ -53,8 +53,8 @@ class TokenReviewRequest extends FormRequest
     {
         return [
             'decision_note.required' => $this->input('decision') === 'reject'
-                ? 'Write why the application is rejected. The agency or company will see it.'
-                : 'Write the feedback the agency or company will see when the token is returned.',
+                ? 'Write why the application is rejected. The agency will see it.'
+                : 'Write the feedback the agency will see when the token is returned.',
         ];
     }
 }

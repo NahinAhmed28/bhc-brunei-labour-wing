@@ -99,7 +99,7 @@ class TokenTimelineService
         $from = $activity->fromUser?->name;
         $to = $activity->toUser?->name;
         if ($activity->event === TokenActivityEvent::FeedbackSent) {
-            $to = collect([$activity->toAgency?->name, $activity->toCompany?->name])->filter()->implode(' / ');
+            $to = $activity->toAgency?->name;
         }
         if ($activity->event === TokenActivityEvent::Resubmitted && ! $activity->to_user_id) {
             $to = 'To receive queue';

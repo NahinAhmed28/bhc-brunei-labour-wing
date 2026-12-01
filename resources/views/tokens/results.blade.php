@@ -46,7 +46,7 @@
                         <span>{{ $token->token_number }}</span>
                     </button>
                     <div class="token-row-meta"><i class="bi bi-people" aria-hidden="true"></i>{{ $token->workers_count }} workers</div>
-                    @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
+                    @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by agency</span>@endif
                     @if($token->isAwaitingReceipt())<span class="badge text-bg-warning">To receive</span>@endif
                     @if($token->pre_selected)
                         <span class="token-flag"><i class="bi bi-check2-circle" aria-hidden="true"></i>Pre-selected</span>
@@ -139,7 +139,7 @@
             <div class="token-card-header">
                 <div>
                     <div class="token-card-title"><span class="token-reference-prefix">REF</span>{{ $token->token_number }}</div>
-                    @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
+                    @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by agency</span>@endif
                     @if($token->isAwaitingReceipt())<span class="badge text-bg-warning">To receive</span>@endif
                     <div class="small text-secondary">{{ $token->category->name ?? '—' }}</div>
                 </div>

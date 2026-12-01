@@ -101,7 +101,7 @@ class TokenReviewTest extends TestCase
         $review = $this->review($category, [$this->requirement($category, 'Attested demand letter')->id => ['status' => 'not-applicable']], 'verified');
 
         $this->actingAs($admin)->put(route('tokens.review.update', $token), ['decision' => 'approve', 'decision_note' => 'All documents in order.'] + $review)
-            ->assertSessionHas('success', 'Application approved. The agency or company can no longer change it.');
+            ->assertSessionHas('success', 'Application approved. The agency can no longer change it.');
 
         $token->refresh();
         $this->assertSame('approved', $token->file_status);
@@ -131,7 +131,7 @@ class TokenReviewTest extends TestCase
         $review = $this->review($category, [$this->requirement($category, 'Application letters')->id => ['status' => 'invalid', 'remark' => 'Unsigned.']], 'verified');
 
         $this->actingAs($admin)->put(route('tokens.review.update', $token), ['decision' => 'return'] + $review)
-            ->assertSessionHasErrors(['decision_note' => 'Write the feedback the agency or company will see when the token is returned.']);
+            ->assertSessionHasErrors(['decision_note' => 'Write the feedback the agency will see when the token is returned.']);
         $this->assertDatabaseCount('token_feedback', 0);
 
         $this->put(route('tokens.review.update', $token), ['decision' => 'return', 'decision_note' => 'Replace the unsigned application letter.'] + $review)
@@ -151,7 +151,7 @@ class TokenReviewTest extends TestCase
         $review = $this->review($category);
 
         $this->actingAs($this->staff('administrator'))->put(route('tokens.review.update', $token), ['decision' => 'reject'] + $review)
-            ->assertSessionHasErrors(['decision_note' => 'Write why the application is rejected. The agency or company will see it.']);
+            ->assertSessionHasErrors(['decision_note' => 'Write why the application is rejected. The agency will see it.']);
         $this->put(route('tokens.review.update', $token), ['decision' => 'reject', 'decision_note' => 'The demand letter has expired.'] + $review)
             ->assertSessionHas('success', 'Application rejected.');
 

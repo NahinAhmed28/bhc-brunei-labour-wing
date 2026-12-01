@@ -62,7 +62,7 @@
             <div class="card-header bg-white p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
                     <h2 class="section-title mb-0" id="required-documents-title">Required documents</h2>
-                    <small class="text-secondary">Agencies and companies upload each of these, as a PDF, when they apply in this category.</small>
+                    <small class="text-secondary">The agency uploads each of these, as a PDF, when it applies in this category.</small>
                 </div>
                 <a class="btn btn-outline-primary" href="{{ route('token-categories.document-requirements.create', $tokenCategory) }}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add document</a>
             </div>

@@ -9,12 +9,12 @@
                     <strong>{{ $item->portalUser->email }}</strong>
                     <span class="badge text-bg-{{ $item->portalUser->is_active ? 'success' : 'secondary' }}">{{ $item->portalUser->is_active ? 'Active login' : 'Inactive login' }}</span>
                 </div>
-                <p class="small text-muted">The login email is locked. Changing the master record's email does not change this login.</p>
+                <p class="small text-muted">The login email is locked. Changing the agency's email does not change this login.</p>
                 @if($item->email !== $item->portalUser->email)
-                    <div class="alert alert-info">This login still uses {{ $item->portalUser->email }}. The master record now uses {{ $item->email ?: 'no email address' }}.</div>
+                    <div class="alert alert-info">This login still uses {{ $item->portalUser->email }}. The agency now uses {{ $item->email ?: 'no email address' }}.</div>
                 @endif
                 @unless($item->is_active)
-                    <div class="alert alert-warning">This {{ $type === 'agencies' ? 'agency' : 'company' }} is inactive, so its portal login is blocked even when the login is active.</div>
+                    <div class="alert alert-warning">This agency is inactive, so its portal login is blocked even when the login is active.</div>
                 @endunless
                 <form method="post" action="{{ route($type.'.portal.password', $item) }}">
                     @csrf
@@ -40,7 +40,7 @@
                     <button class="btn btn-outline-{{ $item->portalUser->is_active ? 'danger' : 'success' }}">{{ $item->portalUser->is_active ? 'Deactivate login' : 'Activate login' }}</button>
                 </form>
             @elseif(blank($item->email))
-                <div class="alert alert-info mb-0">Save an email address on this record before creating a portal login.</div>
+                <div class="alert alert-info mb-0">Save an email address on this agency before creating a portal login.</div>
             @else
                 <p>Create a login using the saved email <strong>{{ $item->email }}</strong>. This email will be locked once the login is created.</p>
                 <form method="post" action="{{ route($type.'.portal.store', $item) }}">

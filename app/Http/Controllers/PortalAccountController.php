@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\PortalAccountPasswordRequest;
 use App\Models\Agency;
-use App\Models\Company;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditService;
@@ -22,19 +21,9 @@ class PortalAccountController extends Controller
         return $this->store($request, $agency);
     }
 
-    public function storeCompany(PortalAccountPasswordRequest $request, Company $company): RedirectResponse
-    {
-        return $this->store($request, $company);
-    }
-
     public function resetAgency(PortalAccountPasswordRequest $request, Agency $agency): RedirectResponse
     {
         return $this->resetPassword($request, $agency);
-    }
-
-    public function resetCompany(PortalAccountPasswordRequest $request, Company $company): RedirectResponse
-    {
-        return $this->resetPassword($request, $company);
     }
 
     public function statusAgency(Request $request, Agency $agency): RedirectResponse
@@ -42,48 +31,42 @@ class PortalAccountController extends Controller
         return $this->updateStatus($request, $agency);
     }
 
-    public function statusCompany(Request $request, Company $company): RedirectResponse
-    {
-        return $this->updateStatus($request, $company);
-    }
-
-    private function store(PortalAccountPasswordRequest $request, Agency|Company $record): RedirectResponse
+    private function store(PortalAccountPasswordRequest $request, Agency $record): RedirectResponse
     {
         try {
             DB::transaction(function () use ($request, $record): void {
                 $record = $record->newQuery()->lockForUpdate()->findOrFail($record->id);
 
                 if ($record->portalUser()->exists()) {
-                    throw ValidationException::withMessages(['portal_access' => 'This record already has a portal login.']);
+                    throw ValidationException::withMessages(['portal_access' => 'This agency already has a portal login.']);
                 }
 
                 if (blank($record->email)) {
-                    throw ValidationException::withMessages(['portal_access' => 'Save an email address on this record before creating a portal login.']);
+                    throw ValidationException::withMessages(['portal_access' => 'Save an email address on this agency before creating a portal login.']);
                 }
 
                 if (User::whereRaw('LOWER(email) = ?', [mb_strtolower($record->email)])->exists()) {
                     throw ValidationException::withMessages(['portal_access' => 'This email address is already used by another user.']);
                 }
 
-                $roleName = $record instanceof Agency ? 'agency' : 'company';
                 $user = User::create([
                     'name' => $record->name,
                     'email' => $record->email,
                     'password' => $request->validated('password'),
-                    'role_id' => Role::where('name', $roleName)->firstOrFail()->id,
-                    $roleName.'_id' => $record->id,
+                    'role_id' => Role::where('name', 'agency')->firstOrFail()->id,
+                    'agency_id' => $record->id,
                     'is_active' => true,
                 ]);
                 AuditService::record('create', 'portal-access', $user, [], $user->only('name', 'email', 'role_id', 'agency_id', 'company_id', 'is_active'));
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['portal_access' => 'A portal login already exists for this record or email address.']);
+            throw ValidationException::withMessages(['portal_access' => 'A portal login already exists for this agency or email address.']);
         }
 
         return back()->with('success', 'Portal login created.');
     }
 
-    private function resetPassword(PortalAccountPasswordRequest $request, Agency|Company $record): RedirectResponse
+    private function resetPassword(PortalAccountPasswordRequest $request, Agency $record): RedirectResponse
     {
         DB::transaction(function () use ($request, $record): void {
             $user = $record->portalUser()->lockForUpdate()->firstOrFail();
@@ -97,7 +80,7 @@ class PortalAccountController extends Controller
         return back()->with('success', 'Portal password reset.');
     }
 
-    private function updateStatus(Request $request, Agency|Company $record): RedirectResponse
+    private function updateStatus(Request $request, Agency $record): RedirectResponse
     {
         abort_unless($request->user()->isAdmin(), 403);
         $data = $request->validate([

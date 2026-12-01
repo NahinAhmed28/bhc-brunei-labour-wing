@@ -27,15 +27,13 @@ class PortalTokenTest extends TestCase
 {
     use RefreshDatabase;
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_portal_users_can_submit_a_demand_letter_pdf_with_their_new_token(string $role): void
+    public function test_agency_users_can_submit_a_demand_letter_pdf_with_their_new_token(): void
     {
         Storage::fake('local');
-        [$user, $company, $agency, $category] = $this->dependencies($role);
+        [$user, $company, $agency, $category] = $this->dependencies();
 
         $response = $this->actingAs($user)->post(route('portal.tokens.store'), [
-            'company_id' => $company->id, 'agency_id' => $agency->id,
+            'company_id' => $company->id,
             'token_category_id' => $category->id, 'demanded_workers' => 10,
             'demand_letter' => UploadedFile::fake()->create('signed-demand.pdf', 100, 'application/pdf'),
         ]);
@@ -160,18 +158,26 @@ class PortalTokenTest extends TestCase
         $this->assertDatabaseHas('tokens', ['company_id' => $chosenCompany->id, 'agency_id' => $agency->id]);
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_portal_submission_forces_ownership_and_discards_staff_fields(string $role): void
+    public function test_agency_submission_requires_a_company(): void
     {
-        [$user, $company, $agency, $category] = $this->dependencies($role);
-        $otherCompany = Company::create(['name' => 'Other company']);
+        [$user, , , $category] = $this->dependencies();
+
+        $this->actingAs($user)->post(route('portal.tokens.store'), [
+            'token_category_id' => $category->id, 'demanded_workers' => 10,
+        ])->assertSessionHasErrors('company_id');
+
+        $this->assertDatabaseCount('tokens', 0);
+    }
+
+    public function test_portal_submission_forces_the_users_agency_and_discards_staff_fields(): void
+    {
+        [$user, $company, $agency, $category] = $this->dependencies();
         $otherAgency = Agency::create(['name' => 'Other agency']);
         $this->freezeTime();
 
         $response = $this->actingAs($user)->post(route('portal.tokens.store'), [
-            'company_id' => $role === 'company' ? $otherCompany->id : $company->id,
-            'agency_id' => $role === 'agency' ? $otherAgency->id : $agency->id,
+            'company_id' => $company->id,
+            'agency_id' => $otherAgency->id,
             'token_category_id' => $category->id,
             'demanded_workers' => 25,
             'pre_selected' => true,
@@ -228,11 +234,9 @@ class PortalTokenTest extends TestCase
         $this->assertSame($code === 'DLS', $token->pre_selected);
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_portal_updates_cannot_reassign_either_owning_entity(string $role): void
+    public function test_portal_updates_cannot_reassign_either_owning_entity(): void
     {
-        [$user, $company, $agency, $category] = $this->dependencies($role);
+        [$user, $company, $agency, $category] = $this->dependencies();
         $token = $this->token($user, $company, $agency, $category);
         $this->sendBack($token);
         $otherCompany = Company::create(['name' => 'Other company']);
@@ -267,15 +271,13 @@ class PortalTokenTest extends TestCase
         $this->assertDatabaseCount('tokens', 0);
     }
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_lists_search_and_dashboard_include_only_linked_tokens_even_created_by_staff(string $role): void
+    public function test_lists_search_and_dashboard_include_only_the_agencys_tokens_even_created_by_staff(): void
     {
-        [$user, $company, $agency, $category] = $this->dependencies($role);
+        [$user, $company, $agency, $category] = $this->dependencies();
         $own = $this->token($user, $company, $agency, $category, ['token_number' => 'OWN-REFERENCE']);
         $staff = User::factory()->create();
         $own->update(['created_by' => $staff->id]);
-        $other = $this->token($user, Company::create(['name' => 'Other Company']), Agency::create(['name' => 'Other Agency']), $category, ['token_number' => 'OTHER-REFERENCE']);
+        $other = $this->token($user, $company, Agency::create(['name' => 'Other Agency']), $category, ['token_number' => 'OTHER-REFERENCE']);
 
         $this->actingAs($user)->get(route('portal.tokens.index'))
             ->assertSeeText('OWN-REFERENCE')->assertDontSeeText('OTHER-REFERENCE');
@@ -310,6 +312,17 @@ class PortalTokenTest extends TestCase
         $this->post(route('tokens.feedback.store', $token), ['message' => 'Forged'])->assertForbidden();
         $this->post(route('tokens.documents.store', $token), [])->assertForbidden();
         $this->assertDatabaseCount('token_feedback', 0);
+    }
+
+    public function test_company_users_cannot_use_the_portal(): void
+    {
+        [$user, $company, $agency, $category] = $this->dependencies('company');
+        $token = $this->token($user, $company, $agency, $category);
+
+        $this->assertFalse($user->canAccessPortal());
+        $this->actingAs($user)->get(route('portal.dashboard'))->assertForbidden();
+        $this->get(route('portal.tokens.index'))->assertForbidden();
+        $this->get(route('portal.tokens.show', $token))->assertForbidden();
     }
 
     public function test_portal_document_access_is_scoped_to_the_token_and_excludes_worker_documents(): void
@@ -393,7 +406,7 @@ class PortalTokenTest extends TestCase
         }
         $this->assertTrue(Gate::forUser($portal)->allows('update', $token));
         $companyUser = User::factory()->create(['role_id' => Role::where('name', 'company')->sole()->id, 'company_id' => $company->id, 'is_active' => true]);
-        $this->assertTrue(Gate::forUser($companyUser)->allows('view', $token));
+        $this->assertFalse(Gate::forUser($companyUser)->allows('view', $token));
         $token->update(['file_status' => 'approved']);
         $this->assertFalse(Gate::forUser($portal)->allows('update', $token));
         $this->assertTrue(Gate::forUser($portal)->allows('view', $token));

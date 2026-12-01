@@ -19,10 +19,7 @@ class TokenPolicy
             return Response::allow();
         }
 
-        $ownsToken = ($user->isAgency() && $user->agency_id === $token->agency_id)
-            || ($user->isCompany() && $user->company_id === $token->company_id);
-
-        return $user->canAccessPortal() && $ownsToken
+        return $user->canAccessPortal() && $user->agency_id === $token->agency_id
             ? Response::allow()
             : Response::denyAsNotFound();
     }

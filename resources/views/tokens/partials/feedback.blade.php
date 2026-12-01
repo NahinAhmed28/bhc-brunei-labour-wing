@@ -36,7 +36,7 @@
                     <label class="form-check-label" for="feedback-return">Set token status to Returned</label>
                 </div>
                 <button class="btn btn-primary">Send feedback</button>
-                <div class="form-text mt-2">Sending feedback lets the agency or company edit this token and upload a new demand letter until they resubmit.</div>
+                <div class="form-text mt-2">Sending feedback lets the agency edit this token and upload a new demand letter until they resubmit.</div>
             </form>
         </div>
     </div>

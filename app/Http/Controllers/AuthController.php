@@ -31,7 +31,7 @@ class AuthController extends Controller
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-            throw ValidationException::withMessages(['email' => $user->isPortalUser() ? 'This account or its agency/company is inactive.' : 'This account is inactive.']);
+            throw ValidationException::withMessages(['email' => $user->isPortalUser() ? ($user->isCompany() ? 'Company portal logins are no longer available.' : 'This account or its agency is inactive.') : 'This account is inactive.']);
         }
         $request->session()->regenerate();
         Auth::user()->update(['last_login_at' => now()]);

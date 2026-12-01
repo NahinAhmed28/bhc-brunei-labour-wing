@@ -46,24 +46,13 @@
             <div class="card-body p-4">
                 <div class="row g-4">
                     <div class="col-md-6">
-                        @if($token->exists || auth()->user()->isAgency())
-                            <div class="form-label">Agency</div>
-                            <p class="form-control-plaintext mb-0">{{ $token->exists ? $token->agency?->name : $agencies->first()?->name }}</p>
-                        @else
-                            <label class="form-label" for="portal-agency">Agency *</label>
-                            <select class="form-select @error('agency_id') is-invalid @enderror" id="portal-agency" name="agency_id" required>
-                                <option value="">Select an agency</option>
-                                @foreach($agencies as $agency)
-                                    <option value="{{ $agency->id }}" @selected(old('agency_id') == $agency->id)>{{ $agency->name }}</option>
-                                @endforeach
-                            </select>
-                            @error('agency_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        @endif
+                        <div class="form-label">Agency</div>
+                        <p class="form-control-plaintext mb-0">{{ $token->exists ? $token->agency?->name : auth()->user()->agency?->name }}</p>
                     </div>
                     <div class="col-md-6">
-                        @if($token->exists || auth()->user()->isCompany())
+                        @if($token->exists)
                             <div class="form-label">Company</div>
-                            <p class="form-control-plaintext mb-0" data-fixed-company-id="{{ $token->exists ? $token->company_id : $companies->first()?->id }}">{{ $token->exists ? $token->company?->name : $companies->first()?->name }}</p>
+                            <p class="form-control-plaintext mb-0" data-fixed-company-id="{{ $token->company_id }}">{{ $token->company?->name }}</p>
                         @else
                             <label class="form-label" for="portal-company">Company *</label>
                             <select class="form-select @error('company_id') is-invalid @enderror" id="portal-company" name="company_id" required data-portal-company>

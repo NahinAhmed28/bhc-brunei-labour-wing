@@ -191,7 +191,7 @@ class DocumentController extends Controller
     }
 
     /**
-     * Portal drafts stay private to their agency or company until submitted, and passport and
+     * Portal drafts stay private to their agency until submitted, and passport and
      * wage-record files are open only to administrators among staff.
      */
     private function authorizeStaffAccess(User $user, Document $document): void

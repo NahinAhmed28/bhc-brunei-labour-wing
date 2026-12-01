@@ -47,6 +47,7 @@ class User extends Authenticatable
         return $this->hasAnyRole('agency');
     }
 
+    /** The retired company portal role. Such logins stay portal users so they never reach staff pages, but cannot sign in. */
     public function isCompany(): bool
     {
         return $this->hasAnyRole('company');
@@ -57,23 +58,12 @@ class User extends Authenticatable
         return $this->isAgency() || $this->isCompany();
     }
 
+    /** Only an active agency login linked to an active agency may use the portal. */
     public function canAccessPortal(): bool
     {
-        if (! $this->is_active) {
-            return false;
-        }
-
-        if ($this->isAgency()) {
-            return $this->agency_id !== null && $this->company_id === null
-                && $this->agency()->where('is_active', true)->exists();
-        }
-
-        if ($this->isCompany()) {
-            return $this->company_id !== null && $this->agency_id === null
-                && $this->company()->where('is_active', true)->exists();
-        }
-
-        return false;
+        return $this->is_active && $this->isAgency()
+            && $this->agency_id !== null && $this->company_id === null
+            && $this->agency()->where('is_active', true)->exists();
     }
 
     #[Scope]

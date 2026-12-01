@@ -11,18 +11,15 @@ use App\Models\TokenCategory;
 use App\Models\TokenFeedback;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class PortalNavigationTest extends TestCase
 {
     use RefreshDatabase;
 
-    #[TestWith(['agency'])]
-    #[TestWith(['company'])]
-    public function test_portal_navigation_links_only_to_portal_actions(string $kind): void
+    public function test_portal_navigation_links_only_to_portal_actions(): void
     {
-        [$user] = $this->portalAccount($kind);
+        [$user] = $this->portalAccount();
 
         $response = $this->actingAs($user)->get(route('portal.dashboard'));
 
@@ -44,19 +41,17 @@ class PortalNavigationTest extends TestCase
             ->assertDontSee('id="management-sector"', false);
     }
 
-    #[TestWith(['agency', 'company_id', 'agency_id'])]
-    #[TestWith(['company', 'agency_id', 'company_id'])]
-    public function test_new_token_form_offers_only_counterpart_and_demand_inputs(string $kind, string $chosenField, string $fixedField): void
+    public function test_new_token_form_offers_only_company_and_demand_inputs(): void
     {
-        [$user, $company, $agency] = $this->portalAccount($kind);
+        [$user, , $agency] = $this->portalAccount();
         TokenCategory::create(['name' => 'Demand Letter Submission', 'code' => 'DLS', 'is_active' => true]);
 
         $response = $this->actingAs($user)->get(route('portal.tokens.create'));
 
         $response->assertOk()
-            ->assertSeeText($kind === 'agency' ? $agency->name : $company->name)
-            ->assertSee('name="'.$chosenField.'"', false)
-            ->assertDontSee('name="'.$fixedField.'"', false)
+            ->assertSeeText($agency->name)
+            ->assertSee('name="company_id"', false)
+            ->assertDontSee('name="agency_id"', false)
             ->assertSee('name="token_category_id"', false)
             ->assertSee('name="demanded_workers"', false)
             ->assertSee('name="required_visa_attestation"', false)
@@ -158,15 +153,14 @@ class PortalNavigationTest extends TestCase
     }
 
     /** @return array{User, Company, Agency} */
-    private function portalAccount(string $kind = 'agency'): array
+    private function portalAccount(): array
     {
         $company = Company::create(['name' => 'Harbour Company', 'is_active' => true]);
         $agency = Agency::create(['name' => 'Dhaka Agency', 'is_active' => true]);
-        $role = Role::firstOrCreate(['name' => $kind], ['label' => ucfirst($kind)]);
+        $role = Role::firstOrCreate(['name' => 'agency'], ['label' => 'Agency']);
         $user = User::factory()->create([
             'role_id' => $role->id,
-            'agency_id' => $kind === 'agency' ? $agency->id : null,
-            'company_id' => $kind === 'company' ? $company->id : null,
+            'agency_id' => $agency->id,
             'is_active' => true,
         ]);
 

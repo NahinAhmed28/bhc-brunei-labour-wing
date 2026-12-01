@@ -2,7 +2,7 @@
     <div>
         <div class="page-eyebrow">Token dossier</div>
         <h2 class="modal-title" id="tokenDetailsModalLabel">{{ $token->token_number }}</h2>
-        @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
+        @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by agency</span>@endif
         <p class="mb-0">{{ $token->company->name }} · {{ $token->agency->name }}</p>
     </div>
     <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close token details"></button>
@@ -64,7 +64,7 @@
                 </div>
                 @if($token->portal_notes)
                     <div class="token-modal-note mt-3">
-                        <span>Note / Description from agency or company</span>
+                        <span>Note / Description from agency</span>
                         <p class="mb-0 text-break" style="white-space: pre-line">{{ $token->portal_notes }}</p>
                     </div>
                 @endif

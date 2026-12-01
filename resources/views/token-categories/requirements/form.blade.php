@@ -8,7 +8,7 @@
         <a class="small text-decoration-none" href="{{ route('token-categories.edit', $tokenCategory) }}#required-documents"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to {{ $tokenCategory->name }}</a>
         <div class="page-eyebrow mt-3">{{ $tokenCategory->name }} ({{ $tokenCategory->code }})</div>
         <h1 class="page-title">{{ $requirement->exists ? 'Edit required document' : 'Add required document' }}</h1>
-        <p class="page-lead mb-0">Each required document gets its own upload field on the agency and company application form. Uploads are PDF only.</p>
+        <p class="page-lead mb-0">Each required document gets its own upload field on the agency application form. Uploads are PDF only.</p>
     </div>
 
     <form method="post" action="{{ $requirement->exists ? route('token-categories.document-requirements.update', [$tokenCategory, $requirement]) : route('token-categories.document-requirements.store', $tokenCategory) }}">
@@ -59,7 +59,7 @@
                         ['allows_multiple_files', 'Accept several files (for example one per worker)'],
                         ['accepts_attested_demand_letter', 'Can be met by choosing a demand letter attested in the portal'],
                         ['requires_original_verification', 'Originals are checked at the High Commission'],
-                        ['is_sensitive', 'Restricted file: only administrators and the owning agency or company can open it'],
+                        ['is_sensitive', 'Restricted file: only administrators and the owning agency can open it'],
                         ['is_active', 'Active on this category\'s checklist'],
                     ] as [$flag, $label])
                         <div class="col-md-6">

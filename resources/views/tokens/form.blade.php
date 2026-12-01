@@ -9,7 +9,7 @@
         </a>
         <div class="page-eyebrow mt-3">{{ $token->exists ? $token->token_number : 'New controlled record' }}</div>
         <h1 class="page-title">{{ $token->exists ? 'Edit Token Submission' : 'Create Token' }}</h1>
-        @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
+        @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by agency</span>@endif
         <p class="page-lead mb-0">Protected company, agency and demand values can only be changed by a Super Administrator and require a reason.</p>
     </div>
     @if($token->exists)
@@ -282,7 +282,7 @@
 
                 @if($token->portal_notes)
                     <div class="col-12">
-                        <div class="form-label">Note / Description from agency or company</div>
+                        <div class="form-label">Note / Description from agency</div>
                         <p class="form-control-plaintext text-break mb-0" style="white-space: pre-line">{{ $token->portal_notes }}</p>
                     </div>
                 @endif

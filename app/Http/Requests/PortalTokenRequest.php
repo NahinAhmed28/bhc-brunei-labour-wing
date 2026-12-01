@@ -53,8 +53,7 @@ class PortalTokenRequest extends FormRequest
 
         return [
             'action' => ['nullable', Rule::in($this->isCorrection() ? self::CORRECTION_ACTIONS : self::DRAFT_ACTIONS)],
-            'company_id' => [Rule::excludeIf($isUpdate || $this->user()->isCompany()), 'required', Rule::exists('companies', 'id')->where('is_active', true)->whereNull('deleted_at')],
-            'agency_id' => [Rule::excludeIf($isUpdate || $this->user()->isAgency()), 'required', Rule::exists('agencies', 'id')->where('is_active', true)->whereNull('deleted_at')],
+            'company_id' => [Rule::excludeIf($isUpdate), 'required', Rule::exists('companies', 'id')->where('is_active', true)->whereNull('deleted_at')],
             'token_category_id' => [Rule::excludeIf($this->isCorrection()), 'required', Rule::exists('token_categories', 'id')->where('is_active', true)],
             'demanded_workers' => [Rule::excludeUnless($isDemand), Rule::requiredIf($isDemand && $needsQuantity), 'nullable', 'integer', 'min:1', 'max:10000'],
             'required_visa_attestation' => [Rule::excludeUnless($isVisa), Rule::requiredIf($isVisa && $needsQuantity), 'nullable', 'integer', 'min:1', 'max:10000'],
@@ -156,8 +155,7 @@ class PortalTokenRequest extends FormRequest
     /** @return list<int> Attested demand letters the user may choose for this token's company. */
     private function attestedLetterIds(): array
     {
-        $companyId = $this->token()?->company_id
-            ?? ($this->user()->isCompany() ? $this->user()->company_id : $this->integer('company_id'));
+        $companyId = $this->token()?->company_id ?? $this->integer('company_id');
 
         return TokenChecklistService::attestedDemandLetters($this->user(), (int) $companyId)->pluck('id')->all();
     }

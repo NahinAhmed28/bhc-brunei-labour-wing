@@ -103,7 +103,7 @@
                     </a>
                     <a class="nav-link {{ request()->routeIs('portal-users.*') ? 'active' : '' }}" href="{{ route('portal-users.index') }}">
                         <span class="nav-link-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
-                        <span class="nav-link-copy"><strong>Agency &amp; Company Users</strong><small>Portal logins</small></span>
+                        <span class="nav-link-copy"><strong>Agency Users</strong><small>Portal logins</small></span>
                     </a>
                     <a class="nav-link {{ request()->routeIs('token-categories.*') ? 'active' : '' }}" href="{{ route('token-categories.index') }}">
                         <span class="nav-link-icon"><i class="bi bi-tags" aria-hidden="true"></i></span>
@@ -142,7 +142,7 @@
             <button class="btn sidebar-toggle" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="primary-sidebar" aria-expanded="true">
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
-            <div class="d-none d-lg-block text-secondary small">{{ auth()->user()->isPortalUser() ? 'Agency & company submission portal' : 'Visa & worker operations registry' }}</div>
+            <div class="d-none d-lg-block text-secondary small">{{ auth()->user()->isPortalUser() ? 'Agency submission portal' : 'Visa & worker operations registry' }}</div>
             <div class="dropdown">
                 <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown">
                     <span class="me-2 rounded-circle bg-success-subtle text-success p-2"><i class="bi bi-person" aria-hidden="true"></i></span>{{ auth()->user()->name }}

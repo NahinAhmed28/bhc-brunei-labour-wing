@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PortalTokenRequest;
-use App\Models\Agency;
 use App\Models\Company;
 use App\Models\Document;
 use App\Models\Token;
@@ -213,7 +212,7 @@ class PortalTokenController extends Controller
                 TokenJourneyService::recordDocument($token, $demandLetter, $user);
             }
         } else {
-            // Drafts stay private to the agency or company, so the staff-visible audit trail keeps no content.
+            // Drafts stay private to the agency, so the staff-visible audit trail keeps no content.
             AuditService::record('save-draft', 'tokens', $token);
         }
         if ($demandLetter !== null) {
@@ -287,7 +286,7 @@ class PortalTokenController extends Controller
             $data['agency_id'] = $token->agency_id;
             $data['company_id'] = $token->company_id;
         } else {
-            $data[$user->isAgency() ? 'agency_id' : 'company_id'] = $user->isAgency() ? $user->agency_id : $user->company_id;
+            $data['agency_id'] = $user->agency_id;
         }
         $data['demanded_workers'] = $category->isDemandLetterSubmission() ? ($data['demanded_workers'] ?? null) : null;
         $data['required_visa_attestation'] = $category->isVisaAttestation() ? ($data['required_visa_attestation'] ?? null) : null;
@@ -309,8 +308,7 @@ class PortalTokenController extends Controller
 
         return [
             'token' => $token,
-            'companies' => Company::where('is_active', true)->when($user->isCompany(), fn (Builder $query): Builder => $query->whereKey($user->company_id))->orderBy('name')->get(['id', 'name']),
-            'agencies' => Agency::where('is_active', true)->when($user->isAgency(), fn (Builder $query): Builder => $query->whereKey($user->agency_id))->orderBy('name')->get(['id', 'name']),
+            'companies' => Company::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'categories' => $categories,
             'checklistRows' => $token->exists ? TokenChecklistService::rows($token)->keyBy(fn (array $row): int => $row['requirement']->id) : collect(),
             'attestedLetters' => TokenChecklistService::attestedDemandLetters($user, $token->exists ? $token->company_id : null),

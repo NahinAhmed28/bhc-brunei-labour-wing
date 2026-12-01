@@ -8,7 +8,7 @@
             <a class="small text-decoration-none" href="{{ route('tokens.index') }}"><i class="bi bi-arrow-left me-1"></i>Token Submissions</a>
             <div class="page-eyebrow mt-3">Token record</div>
             <h1 class="page-title">{{ $token->token_number }}</h1>
-            @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by {{ $token->portalSubmitterLabel() }}</span>@endif
+            @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by agency</span>@endif
             <p class="page-lead mb-0">{{ $token->company->name }} &middot; {{ $token->agency->name }}</p>
         </div>
         <div class="d-flex gap-2">
@@ -50,7 +50,7 @@
                         <hr><div class="detail-label">Remarks</div><p class="mb-0">{{ $token->remarks }}</p>
                     @endif
                     @if($token->portal_notes)
-                        <hr><div class="detail-label">Note / Description from agency or company</div><p class="mb-0 text-break" style="white-space: pre-line">{{ $token->portal_notes }}</p>
+                        <hr><div class="detail-label">Note / Description from agency</div><p class="mb-0 text-break" style="white-space: pre-line">{{ $token->portal_notes }}</p>
                     @endif
                 </div>
             </div>

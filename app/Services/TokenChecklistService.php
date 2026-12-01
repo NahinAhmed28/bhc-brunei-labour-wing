@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The required-document checklist of a token: which documents apply, what the agency or company
+ * The required-document checklist of a token: which documents apply, what the agency
  * uploaded, what is still missing, and the High Commission's review of each document.
  */
 class TokenChecklistService
@@ -227,7 +227,7 @@ class TokenChecklistService
 
     /**
      * Saves the High Commission's review: each document's online check and remark, each original's check,
-     * and the payment check. The audit keeps statuses only, because remarks are feedback for the agency or company.
+     * and the payment check. The audit keeps statuses only, because remarks are feedback for the agency.
      *
      * @param  array{items?: array<int|string, array<string, mixed>>, payment_status: string, payment_remark?: ?string, amount?: mixed, receipt_number?: ?string}  $review
      */

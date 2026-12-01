@@ -42,7 +42,6 @@ class TokenJourneyService
             'event' => $event,
             'actor_id' => $actor->id,
             'actor_agency_id' => $actor->isAgency() ? $actor->agency_id : null,
-            'actor_company_id' => $actor->isCompany() ? $actor->company_id : null,
         ] + $attributes);
     }
 
@@ -192,7 +191,7 @@ class TokenJourneyService
             }
             self::record($token, TokenActivityEvent::FeedbackSent, $actor, [
                 'from_user_id' => $actor->id,
-                'to_agency_id' => $token->agency_id, 'to_company_id' => $token->company_id,
+                'to_agency_id' => $token->agency_id,
                 'token_feedback_id' => $feedback->id, 'note' => $message,
                 'changes' => ['round' => $feedback->round, 'status' => $token->file_status,
                     'status_history_id' => $returnToken && ($old['file_status'] ?? null) !== $token->file_status ? $token->statusHistories()->value('id') : null],

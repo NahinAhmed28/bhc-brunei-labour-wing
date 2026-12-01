@@ -27,7 +27,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
 });
 Route::middleware('auth')->group(function () {
-    Route::prefix('portal')->name('portal.')->middleware('role:agency,company')->group(function () {
+    Route::prefix('portal')->name('portal.')->middleware('role:agency')->group(function () {
         Route::get('/', [PortalTokenController::class, 'dashboard'])->name('dashboard');
         Route::get('/password', [PortalPasswordController::class, 'edit'])->name('password.edit');
         Route::put('/password', [PortalPasswordController::class, 'update'])->name('password.update');
@@ -47,9 +47,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/agencies/{agency}/portal', [PortalAccountController::class, 'storeAgency'])->name('agencies.portal.store');
         Route::put('/agencies/{agency}/portal/password', [PortalAccountController::class, 'resetAgency'])->name('agencies.portal.password');
         Route::patch('/agencies/{agency}/portal/status', [PortalAccountController::class, 'statusAgency'])->name('agencies.portal.status');
-        Route::post('/companies/{company}/portal', [PortalAccountController::class, 'storeCompany'])->name('companies.portal.store');
-        Route::put('/companies/{company}/portal/password', [PortalAccountController::class, 'resetCompany'])->name('companies.portal.password');
-        Route::patch('/companies/{company}/portal/status', [PortalAccountController::class, 'statusCompany'])->name('companies.portal.status');
         Route::resource('portal-users', PortalUserController::class)->parameters(['portal-users' => 'user']);
         Route::resource('token-categories.document-requirements', DocumentRequirementController::class)->except('index', 'show')->scoped(['document_requirement' => 'id']);
     });

@@ -40,7 +40,7 @@ class Document extends Model
         return $this->belongsTo(TokenChecklistItem::class, 'token_checklist_item_id');
     }
 
-    /** Passport and wage-record files are restricted to administrators and the owning agency or company. */
+    /** Passport and wage-record files are restricted to administrators and the owning agency. */
     public function isRestricted(): bool
     {
         return (bool) $this->checklistItem?->requirement?->is_sensitive;

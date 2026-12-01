@@ -33,7 +33,9 @@ class UserController extends Controller
     public function edit(User $user)
     {
         if ($user->isPortalUser()) {
-            return redirect()->route($user->isAgency() ? 'agencies.edit' : 'companies.edit', $user->agency_id ?? $user->company_id);
+            return $user->isAgency() && $user->agency_id !== null
+                ? redirect()->route('agencies.edit', $user->agency_id)
+                : redirect()->route('portal-users.show', $user);
         }
 
         return view('users.form', ['user' => $user, 'roles' => Role::whereNotIn('name', ['agency', 'company'])->orderBy('label')->get()]);

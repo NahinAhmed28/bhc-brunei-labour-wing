@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\Agency;
-use App\Models\Company;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditService;
@@ -18,11 +17,11 @@ use Illuminate\Support\Str;
 class ProvisionPortalAccountsCommand extends Command
 {
     protected $signature = 'portal:provision-accounts
-        {--reset-passwords : Reset eligible existing portal passwords to the default}
+        {--reset-passwords : Reset eligible existing agency portal passwords to the default}
         {--dry-run : Report planned changes without changing users or audit records}
         {--report= : Relative local-disk CSV report path}';
 
-    protected $description = 'Provision portal logins from saved agency and company emails, leaving ambiguous records pending';
+    protected $description = 'Provision agency portal logins from saved agency emails, leaving ambiguous agencies pending';
 
     public function handle(): int
     {
@@ -38,25 +37,23 @@ class ProvisionPortalAccountsCommand extends Command
         $counts = ['created' => 0, 'reset' => 0, 'existing' => 0, 'pending' => 0];
         $rows = [];
 
-        foreach ([Agency::class, Company::class] as $model) {
-            foreach ($model::query()->orderBy('id')->lazyById(200) as $record) {
-                try {
-                    $row = DB::transaction(fn (): array => $this->provision($record, $dryRun, $resetPasswords), attempts: 3);
-                } catch (UniqueConstraintViolationException) {
-                    $row = $this->result($record, 'pending', 'A concurrent account creation claimed this owner or email.');
-                }
-                $counts[$row['status']]++;
-                $rows[] = $row;
-                if (count($rows) % 100 === 0) {
-                    $this->line('Processed '.count($rows).' records.');
-                }
+        foreach (Agency::query()->orderBy('id')->lazyById(200) as $record) {
+            try {
+                $row = DB::transaction(fn (): array => $this->provision($record, $dryRun, $resetPasswords), attempts: 3);
+            } catch (UniqueConstraintViolationException) {
+                $row = $this->result($record, 'pending', 'A concurrent account creation claimed this agency or email.');
+            }
+            $counts[$row['status']]++;
+            $rows[] = $row;
+            if (count($rows) % 100 === 0) {
+                $this->line('Processed '.count($rows).' records.');
             }
         }
 
         $this->info(($dryRun ? 'Dry run - would create: ' : 'Created: ').$counts['created'].'; reset: '.$counts['reset'].'; existing: '.$counts['existing'].'; pending: '.$counts['pending'].'.');
         $pending = array_values(array_filter($rows, fn (array $row): bool => $row['status'] === 'pending'));
         if ($pending !== []) {
-            $this->warn('Pending records need email or account corrections; no login was created or reset for them.');
+            $this->warn('Pending agencies need email or account corrections; no login was created or reset for them.');
             $this->table(['Type', 'ID', 'Name', 'Saved email', 'Reason'], array_map(fn (array $row): array => [$row['type'], $row['id'], $row['name'], $row['saved_email'], $row['reason']], $pending));
         }
 
@@ -73,7 +70,7 @@ class ProvisionPortalAccountsCommand extends Command
     }
 
     /** @return array{id: int, name: string, type: string, saved_email: string, login_email: string, status: string, reason: string} */
-    private function provision(Agency|Company $record, bool $dryRun, bool $resetPasswords): array
+    private function provision(Agency $record, bool $dryRun, bool $resetPasswords): array
     {
         $current = $record->newQuery()->whereKey($record->id)->lockForUpdate()->first();
         if ($current === null) {
@@ -91,17 +88,12 @@ class ProvisionPortalAccountsCommand extends Command
             return $this->result($record, 'pending', 'The saved email is invalid.', $loginEmail);
         }
 
-        $matchingMasters = Agency::whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail])->count()
-            + Company::whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail])->count();
-        if ($matchingMasters > 1) {
-            return $this->result($record, 'pending', 'The saved email is shared by multiple agency/company records.', $loginEmail);
+        if (Agency::whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail])->count() > 1) {
+            return $this->result($record, 'pending', 'The saved email is shared by multiple agencies.', $loginEmail);
         }
 
         if ($user !== null) {
-            $correctLink = $record instanceof Agency
-                ? $user->isAgency() && $user->agency_id === $record->id && $user->company_id === null
-                : $user->isCompany() && $user->company_id === $record->id && $user->agency_id === null;
-            if (! $correctLink) {
+            if (! ($user->isAgency() && $user->agency_id === $record->id && $user->company_id === null)) {
                 return $this->result($record, 'pending', 'The linked account has an invalid portal role or owner link.', $loginEmail);
             }
             if ($user->email !== $record->email) {
@@ -127,15 +119,14 @@ class ProvisionPortalAccountsCommand extends Command
             return $this->result($record, 'reset', $dryRun ? 'Would reset the existing login password.' : 'Existing login password reset.', $loginEmail);
         }
 
-        $roleName = $record instanceof Agency ? 'agency' : 'company';
-        $role = Role::where('name', $roleName)->first();
+        $role = Role::where('name', 'agency')->first();
         if ($role === null) {
             return $this->result($record, 'pending', 'The portal role is missing; run the portal migrations.');
         }
         if (! $dryRun) {
             $user = User::create([
                 'name' => $record->name, 'email' => $record->email, 'password' => 'password',
-                'role_id' => $role->id, $roleName.'_id' => $record->id, 'is_active' => true,
+                'role_id' => $role->id, 'agency_id' => $record->id, 'is_active' => true,
             ]);
             AuditService::record('create', 'portal-access', $user, [], $user->only('name', 'email', 'role_id', 'agency_id', 'company_id', 'is_active'));
         }
@@ -144,10 +135,10 @@ class ProvisionPortalAccountsCommand extends Command
     }
 
     /** @return array{id: int, name: string, type: string, saved_email: string, login_email: string, status: string, reason: string} */
-    private function result(Agency|Company $record, string $status, string $reason, string $loginEmail = ''): array
+    private function result(Agency $record, string $status, string $reason, string $loginEmail = ''): array
     {
         return [
-            'id' => $record->id, 'name' => $record->name, 'type' => $record instanceof Agency ? 'agency' : 'company',
+            'id' => $record->id, 'name' => $record->name, 'type' => 'agency',
             'saved_email' => (string) $record->email, 'login_email' => $loginEmail, 'status' => $status, 'reason' => $reason,
         ];
     }

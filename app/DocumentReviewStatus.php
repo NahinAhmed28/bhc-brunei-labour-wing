@@ -32,7 +32,7 @@ enum DocumentReviewStatus: string
         };
     }
 
-    /** Missing and invalid documents are the ones the agency or company must replace when the token is returned. */
+    /** Missing and invalid documents are the ones the agency must replace when the token is returned. */
     public function needsCorrection(): bool
     {
         return $this === self::Missing || $this === self::Invalid;

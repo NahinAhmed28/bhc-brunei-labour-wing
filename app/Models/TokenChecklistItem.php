@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A token's copy of one required document: the files the agency or company uploaded (or the attested
+ * A token's copy of one required document: the files the agency uploaded (or the attested
  * demand letter they chose) and the High Commission's review of it.
  */
 class TokenChecklistItem extends Model

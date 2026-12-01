@@ -2,7 +2,7 @@
 
 namespace App;
 
-/** Where a token is in the agency and company application journey (see Token::submissionStatus()). */
+/** Where a token is in the agency application journey (see Token::submissionStatus()). */
 enum TokenSubmissionStatus: string
 {
     case Draft = 'draft';
