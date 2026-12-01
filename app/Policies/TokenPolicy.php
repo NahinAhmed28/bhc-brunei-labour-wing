@@ -32,12 +32,20 @@ class TokenPolicy
         return $user->isAdmin() || ($user->isPortalUser() && $user->canAccessPortal());
     }
 
-    /** Portal users may change a token only while the High Commission has sent it back to them. */
+    /** The token PDF exists once the application is submitted; a draft has none. */
+    public function downloadPdf(User $user, Token $token): Response
+    {
+        $visibility = $this->view($user, $token);
+
+        return $visibility->denied() || ! $token->is_draft ? $visibility : Response::denyAsNotFound();
+    }
+
+    /** Portal users may change their drafts, and a submitted token only while the High Commission has sent it back to them. */
     public function update(User $user, Token $token): Response
     {
         $access = $this->changeAccess($user, $token);
 
-        if ($access->denied() || ! $user->isPortalUser()) {
+        if ($access->denied() || ! $user->isPortalUser() || $token->is_draft) {
             return $access;
         }
 
@@ -51,10 +59,10 @@ class TokenPolicy
         return $this->update($user, $token);
     }
 
-    /** TokenJourneyService::resubmit() reports a missing send-back as a validation error. */
+    /** TokenJourneyService::resubmit() reports a missing send-back as a validation error. A draft is submitted, not resubmitted. */
     public function resubmit(User $user, Token $token): Response
     {
-        return $this->changeAccess($user, $token);
+        return $token->is_draft ? Response::deny('Submit this draft from its form.') : $this->changeAccess($user, $token);
     }
 
     /** Admins may change any token; portal users only tokens they own that are not accepted or cancelled. */

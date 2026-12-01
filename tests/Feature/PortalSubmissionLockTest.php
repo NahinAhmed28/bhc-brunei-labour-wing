@@ -23,7 +23,7 @@ class PortalSubmissionLockTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const CONFIRMATION = 'Your application has been created successfully. Please download the PDF and visit the Bangladesh High Commission if required.';
+    private const CONFIRMATION = 'Your application has been submitted successfully. Please download the PDF and visit the Bangladesh High Commission if required.';
 
     public function test_submission_opens_a_confirmation_modal_with_pdf_download_and_close_once(): void
     {

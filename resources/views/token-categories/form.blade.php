@@ -56,4 +56,52 @@
             </div>
         </div>
     </form>
+
+    @if($tokenCategory->exists)
+        <section class="card mt-4" id="required-documents" aria-labelledby="required-documents-title">
+            <div class="card-header bg-white p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="section-title mb-0" id="required-documents-title">Required documents</h2>
+                    <small class="text-secondary">Agencies and companies upload each of these, as a PDF, when they apply in this category.</small>
+                </div>
+                <a class="btn btn-outline-primary" href="{{ route('token-categories.document-requirements.create', $tokenCategory) }}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add document</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead><tr><th class="ps-4" scope="col">Document</th><th scope="col">Rules</th><th scope="col">Status</th><th class="text-end pe-4" scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        @forelse($tokenCategory->documentRequirements as $requirement)
+                            <tr>
+                                <td class="ps-4">
+                                    <strong>{{ $requirement->name }}</strong>
+                                    @if($requirement->checklist_reference)<span class="badge text-bg-light ms-1">Ref. {{ $requirement->checklist_reference }}</span>@endif
+                                    <div class="small text-secondary">{{ $requirement->description ?: 'No description' }}</div>
+                                </td>
+                                <td class="small">
+                                    {{ $requirement->is_required ? 'Required' : 'Optional' }} &middot; up to {{ $requirement->max_file_size_mb }} MB{{ $requirement->allows_multiple_files ? ' per file, several files' : '' }}
+                                    @if($requirement->required_above_workers !== null)<div>Only above {{ $requirement->required_above_workers }} workers</div>@endif
+                                    @if($requirement->accepts_attested_demand_letter)<div>Attested demand letter from the portal, or a copy</div>@endif
+                                    @if($requirement->requires_original_verification)<div>Originals checked at the High Commission</div>@endif
+                                    @if($requirement->is_sensitive)<div>Restricted file</div>@endif
+                                </td>
+                                <td><span class="status {{ $requirement->is_active ? 'status-success' : 'status-danger' }}">{{ $requirement->is_active ? 'Active' : 'Inactive' }}</span></td>
+                                <td class="text-end pe-4 text-nowrap">
+                                    <a class="btn btn-sm btn-light" href="{{ route('token-categories.document-requirements.edit', [$tokenCategory, $requirement]) }}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>
+                                    @if($requirement->is_active && auth()->user()->isSuperAdmin())
+                                        <form class="d-inline" method="post" action="{{ route('token-categories.document-requirements.destroy', [$tokenCategory, $requirement]) }}" data-confirm="Remove {{ $requirement->name }} from this category's checklist? If tokens already use it, it is deactivated instead.">
+                                            @csrf
+                                            @method('delete')
+                                            <button class="btn btn-sm btn-link text-danger" type="submit"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Remove</button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="text-center text-secondary py-4">This category has no required documents. Applications in it need no uploads.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 @endsection

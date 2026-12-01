@@ -19,13 +19,17 @@
                     <input class="form-control" id="portal-token-search" type="search" name="q" value="{{ request('q') }}" placeholder="Token number, company or agency" maxlength="255">
                 </div>
                 <div class="col-md-3">
-                    <div class="form-check pb-2">
+                    <div class="form-check">
                         <input class="form-check-input" id="action-needed" type="checkbox" name="action_needed" value="1" @checked(request()->boolean('action_needed'))>
                         <label class="form-check-label" for="action-needed">Action needed only</label>
                     </div>
+                    <div class="form-check pb-2">
+                        <input class="form-check-input" id="drafts-only" type="checkbox" name="drafts" value="1" @checked(request()->boolean('drafts'))>
+                        <label class="form-check-label" for="drafts-only">Drafts only</label>
+                    </div>
                 </div>
                 <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Search</button></div>
-                @if(request()->filled('q') || request()->boolean('action_needed'))
+                @if(request()->filled('q') || request()->boolean('action_needed') || request()->boolean('drafts'))
                     <div class="col-12"><a class="small" href="{{ route('portal.tokens.index') }}">Clear filters</a></div>
                 @endif
             </form>

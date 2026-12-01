@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTokenDocumentRequest;
 use App\Models\Document;
 use App\Models\Token;
+use App\Models\User;
 use App\Models\Worker;
 use App\Services\AuditService;
 use App\Services\TokenJourneyService;
@@ -107,7 +108,7 @@ class DocumentController extends Controller
 
         try {
             return DB::transaction(function () use ($request, $token, $document, &$storedPath): Document {
-                $token = Token::query()->whereKey($token->id)->lockForUpdate()->firstOrFail();
+                $token = Token::query()->withDrafts()->whereKey($token->id)->lockForUpdate()->firstOrFail();
                 Gate::authorize('uploadDocuments', $token);
                 $data = $request->validated();
                 $replaced = null;
@@ -143,7 +144,9 @@ class DocumentController extends Controller
                 if (array_key_exists('portal_notes', $data)) {
                     $token->update(['portal_notes' => $data['portal_notes'], 'updated_by' => $request->user()->id]);
                 }
-                TokenJourneyService::recordDocument($token, $newVersion, $request->user(), $replaced, $data['portal_notes'] ?? null);
+                if (! $token->is_draft) {
+                    TokenJourneyService::recordDocument($token, $newVersion, $request->user(), $replaced, $data['portal_notes'] ?? null);
+                }
                 AuditService::record('upload-document', 'documents', $newVersion);
 
                 return $newVersion;
@@ -160,6 +163,7 @@ class DocumentController extends Controller
     public function download(Document $document)
     {
         abort_unless(auth()->user()->hasAnyRole('super-admin', 'administrator', 'data-entry', 'viewer'), 403);
+        $this->authorizeStaffAccess(auth()->user(), $document);
         AuditService::record('download-document', 'documents', $document);
 
         return Storage::disk('local')->download($document->path, $document->original_name);
@@ -168,16 +172,31 @@ class DocumentController extends Controller
     public function preview(Request $request, Document $document): StreamedResponse
     {
         abort_unless($request->user()->hasAnyRole('super-admin', 'administrator', 'data-entry', 'viewer'), 403);
+        $this->authorizeStaffAccess($request->user(), $document);
         abort_unless(
             $document->mime_type === 'application/pdf' || in_array($document->mime_type, ['image/jpeg', 'image/png'], true),
             404,
         );
         abort_unless(Storage::disk('local')->exists($document->path), 404);
 
+        if ($document->isRestricted()) {
+            AuditService::record('preview-document', 'documents', $document);
+        }
+
         return Storage::disk('local')->response(
             $document->path,
             $document->original_name,
             ['Content-Type' => $document->mime_type, 'X-Content-Type-Options' => 'nosniff'],
         );
+    }
+
+    /**
+     * Portal drafts stay private to their agency or company until submitted, and passport and
+     * wage-record files are open only to administrators among staff.
+     */
+    private function authorizeStaffAccess(User $user, Document $document): void
+    {
+        abort_if($document->token_id !== null && ! Token::withTrashed()->whereKey($document->token_id)->exists(), 404);
+        abort_if($document->isRestricted() && ! $user->isAdmin(), 403);
     }
 }

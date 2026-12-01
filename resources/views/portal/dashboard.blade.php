@@ -16,8 +16,9 @@
             ['Total tokens', $counts['total'], 'ticket-detailed', route('portal.tokens.index')],
             ['Action needed', $counts['action_needed'], 'exclamation-circle', route('portal.tokens.index', ['action_needed' => 1])],
             ['Accepted by BHC', $counts['accepted'], 'check-circle', route('portal.tokens.index')],
+            ['Drafts', $counts['drafts'], 'pencil-square', route('portal.tokens.index', ['drafts' => 1])],
         ] as [$label, $value, $icon, $url])
-            <div class="col-sm-4">
+            <div class="col-sm-6 col-xl-3">
                 <a class="card metric-card metric-card-link" href="{{ $url }}" aria-label="{{ $label }}: {{ number_format($value) }}">
                     <div class="card-body p-4">
                         <div class="metric-card-heading"><span class="metric-card-icon"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span></div>

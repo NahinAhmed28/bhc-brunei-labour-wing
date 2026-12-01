@@ -10,6 +10,7 @@ use App\Models\TokenCategory;
 use App\Models\TokenTransferHistory;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\TokenChecklistService;
 use App\Services\TokenJourneyService;
 use App\Services\TokenTimelineService;
 use App\TokenActivityEvent;
@@ -112,11 +113,13 @@ class TokenController extends Controller
         $token->load(['company', 'agency', 'category', 'currentHolder.role', 'creator.role', 'workers', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy', 'documents']);
 
         $timeline = TokenTimelineService::forToken($token);
+        $checklistRows = collect();
         if (auth()->user()->isAdmin()) {
-            $token->load('feedback.creator', 'feedback.resolver');
+            $token->load('feedback.creator', 'feedback.resolver', 'paymentVerifier');
+            $checklistRows = TokenChecklistService::rows($token);
         }
 
-        return view('tokens.show', compact('token', 'timeline'));
+        return view('tokens.show', compact('token', 'timeline', 'checklistRows'));
     }
 
     public function modal(Token $token)

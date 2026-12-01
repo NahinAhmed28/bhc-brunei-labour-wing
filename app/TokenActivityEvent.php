@@ -11,6 +11,8 @@ enum TokenActivityEvent: string
     case DocumentUploaded = 'document-uploaded';
     case Resubmitted = 'resubmitted';
     case FeedbackResolved = 'feedback-resolved';
+    case Approved = 'approved';
+    case Rejected = 'rejected';
 
     public function label(): string
     {
@@ -22,6 +24,8 @@ enum TokenActivityEvent: string
             self::DocumentUploaded => 'Document uploaded or replaced',
             self::Resubmitted => 'Resubmitted',
             self::FeedbackResolved => 'Feedback resolved',
+            self::Approved => 'Approved by the High Commission',
+            self::Rejected => 'Rejected by the High Commission',
         };
     }
 }

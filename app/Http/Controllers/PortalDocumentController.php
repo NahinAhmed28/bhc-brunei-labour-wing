@@ -34,7 +34,7 @@ class PortalDocumentController extends Controller
     {
         Gate::authorize('view', $token);
         abort_unless($document->token_id === $token->id && $document->worker_id === null
-            && in_array($document->type, ['demand-letter', 'confirmation-letter'], true), 404);
+            && in_array($document->type, ['demand-letter', 'confirmation-letter', Document::CHECKLIST_TYPE], true), 404);
         abort_unless(Storage::disk('local')->exists($document->path), 404);
     }
 }

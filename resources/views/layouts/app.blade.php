@@ -101,6 +101,10 @@
                         <span class="nav-link-icon"><i class="bi bi-briefcase" aria-hidden="true"></i></span>
                         <span class="nav-link-copy"><strong>Agencies</strong><small>Recruiter directory</small></span>
                     </a>
+                    <a class="nav-link {{ request()->routeIs('portal-users.*') ? 'active' : '' }}" href="{{ route('portal-users.index') }}">
+                        <span class="nav-link-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                        <span class="nav-link-copy"><strong>Agency &amp; Company Users</strong><small>Portal logins</small></span>
+                    </a>
                     <a class="nav-link {{ request()->routeIs('token-categories.*') ? 'active' : '' }}" href="{{ route('token-categories.index') }}">
                         <span class="nav-link-icon"><i class="bi bi-tags" aria-hidden="true"></i></span>
                         <span class="nav-link-copy"><strong>Token Categories</strong><small>Submission types</small></span>

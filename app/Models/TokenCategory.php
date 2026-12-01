@@ -40,4 +40,21 @@ class TokenCategory extends Model
     {
         return $this->hasMany(Token::class);
     }
+
+    /** The category's document checklist, in the order the upload form shows it. */
+    public function documentRequirements(): HasMany
+    {
+        return $this->hasMany(DocumentRequirement::class)->orderBy('display_order')->orderBy('id');
+    }
+
+    /** The token column holding this category's number of workers, or null when it has none. */
+    public function workerQuantityField(): ?string
+    {
+        return match (true) {
+            $this->isDemandLetterSubmission() => 'demanded_workers',
+            $this->isVisaAttestation() => 'required_visa_attestation',
+            $this->isChangePreWorker() => 'required_worker_changes',
+            default => null,
+        };
+    }
 }

@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\DocumentReviewStatus;
 use App\TokenActivityEvent;
+use App\TokenSubmissionStatus;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,7 +20,38 @@ class Token extends Model
 {
     use SoftDeletes;
 
+    /** Name of the global scope that hides portal drafts from every query that does not ask for them. */
+    public const SUBMITTED_SCOPE = 'submitted';
+
     protected $guarded = [];
+
+    /**
+     * Portal drafts belong to the agency or company until they are submitted, so staff pages,
+     * reports, counts and the Applicant Entry sync never see them. Portal code opts in with withDrafts().
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(self::SUBMITTED_SCOPE, function (Builder $query): void {
+            $query->where($query->qualifyColumn('is_draft'), false);
+        });
+    }
+
+    #[Scope]
+    protected function withDrafts(Builder $query): void
+    {
+        $query->withoutGlobalScope(self::SUBMITTED_SCOPE);
+    }
+
+    /**
+     * Portal routes must reach their owner's drafts (the token policy then checks ownership);
+     * staff routes keep the global scope, so a draft is not found there.
+     */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        $query = parent::resolveRouteBindingQuery($query, $value, $field);
+
+        return request()->routeIs('portal.*') ? $query->withoutGlobalScope(self::SUBMITTED_SCOPE) : $query;
+    }
 
     /** "Send to BOESL" options; pending is the initial value. */
     public const BOESL_STATUSES = ['pending', 'sent', 'rejected', 'returned'];
@@ -81,10 +115,71 @@ class Token extends Model
         }
     }
 
+    /** Accepted, rejected and cancelled tokens are final, so the agency or company cannot change them. */
     public function isPortalLocked(): bool
     {
         return $this->accepted_at !== null || $this->file_status === 'approved'
+            || $this->file_status === 'rejected'
             || $this->cancelled_at !== null || $this->file_status === 'cancelled';
+    }
+
+    /**
+     * Draft -> Submitted -> Returned for correction -> Resubmitted -> Approved / Rejected.
+     * Lists may preload action_needed_count and has_resubmission to avoid a query per token.
+     */
+    public function submissionStatus(): TokenSubmissionStatus
+    {
+        if ($this->is_draft) {
+            return TokenSubmissionStatus::Draft;
+        }
+
+        if ($this->cancelled_at !== null || $this->file_status === 'cancelled') {
+            return TokenSubmissionStatus::Cancelled;
+        }
+
+        if ($this->file_status === 'rejected') {
+            return TokenSubmissionStatus::Rejected;
+        }
+
+        if ($this->file_status === 'approved' || $this->accepted_at !== null) {
+            return TokenSubmissionStatus::Approved;
+        }
+
+        $isSentBack = array_key_exists('action_needed_count', $this->getAttributes())
+            ? (int) $this->action_needed_count > 0
+            : $this->isSentBackForUpdate();
+        if ($isSentBack) {
+            return TokenSubmissionStatus::ReturnedForCorrection;
+        }
+
+        return $this->wasResubmitted() ? TokenSubmissionStatus::Resubmitted : TokenSubmissionStatus::Submitted;
+    }
+
+    public function wasResubmitted(): bool
+    {
+        if (array_key_exists('has_resubmission', $this->getAttributes())) {
+            return (bool) $this->has_resubmission;
+        }
+
+        if ($this->relationLoaded('feedback')) {
+            return $this->feedback->contains(fn (TokenFeedback $feedback): bool => $feedback->resubmitted_at !== null);
+        }
+
+        return $this->feedback()->whereNotNull('resubmitted_at')->exists();
+    }
+
+    /** The category-specific number of workers (demanded, visa attestations or worker changes). */
+    public function workerQuantity(): ?int
+    {
+        $field = $this->category?->workerQuantityField();
+
+        return $field === null || $this->$field === null ? null : (int) $this->$field;
+    }
+
+    /** When the application reached the High Commission; tokens from before drafts use their creation time. */
+    public function submittedOn(): ?CarbonInterface
+    {
+        return $this->submitted_at ?? $this->created_at;
     }
 
     /** Whether the High Commission sent the token back with feedback that the agency or company has not resubmitted yet. */
@@ -137,7 +232,7 @@ class Token extends Model
 
         do {
             $tokenNumber = ($prefix !== '' ? $prefix : 'TOKEN').'-'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
-        } while (self::withTrashed()->where('token_number', $tokenNumber)->exists());
+        } while (self::withTrashed()->withDrafts()->where('token_number', $tokenNumber)->exists());
 
         return $tokenNumber;
     }
@@ -156,6 +251,10 @@ class Token extends Model
             'amount' => 'decimal:2',
             'required_visa_attestation' => 'integer',
             'required_worker_changes' => 'integer',
+            'is_draft' => 'boolean',
+            'submitted_at' => 'datetime',
+            'payment_status' => DocumentReviewStatus::class,
+            'payment_verified_at' => 'datetime',
         ];
     }
 
@@ -235,13 +334,24 @@ class Token extends Model
         return $this->hasMany(Document::class);
     }
 
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(TokenChecklistItem::class);
+    }
+
+    public function paymentVerifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'payment_verified_by')->withTrashed();
+    }
+
+    /** Deleted agency and company logins keep their name on the tokens they created. */
     public function creator()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
     }
 
     public function updater()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by')->withTrashed();
     }
 }

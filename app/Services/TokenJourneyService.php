@@ -54,6 +54,72 @@ class TokenJourneyService
         ]);
     }
 
+    /**
+     * Sends a portal draft to the High Commission: it gets its final category-coded number and today's
+     * received date, and a review row for every applicable required document. The caller checks first
+     * that nothing required is missing (TokenChecklistService::missingForSubmission()).
+     *
+     * @param  array<string, mixed>  $submitted  The demand information, for the audit trail.
+     */
+    public static function submit(Token $token, User $actor, array $submitted): void
+    {
+        $token->update([
+            'is_draft' => false,
+            'token_number' => Token::randomNumber($token->category),
+            'submitted_at' => now(),
+            'received_on' => today(),
+            'updated_by' => $actor->id,
+        ]);
+        TokenChecklistService::syncItems($token);
+        self::recordSubmitted($token, $actor);
+        AuditService::record('portal-submit', 'tokens', $token, [], $submitted);
+    }
+
+    /**
+     * One activity for the checklist files a returned token gained, replaced or removed. $note is the
+     * portal user's Note / Description saved with the change.
+     *
+     * @param  list<array<string, mixed>>  $changes  From TokenChecklistService::saveDocuments().
+     */
+    public static function recordChecklistDocuments(Token $token, array $changes, User $actor, ?string $note = null): ?TokenActivity
+    {
+        if ($changes === []) {
+            return null;
+        }
+
+        return self::record($token, TokenActivityEvent::DocumentUploaded, $actor, [
+            'note' => $note, 'changes' => ['documents' => $changes],
+        ]);
+    }
+
+    /** Approval needs every applicable required document verified or marked not applicable. */
+    public static function approve(Token $token, User $actor, ?string $note = null): void
+    {
+        abort_unless($actor->isAdmin(), 403);
+        DB::transaction(function () use ($token, $actor, $note): void {
+            $token = Token::query()->lockForUpdate()->findOrFail($token->id);
+            self::ensureUndecided($token);
+            $unsettled = TokenChecklistService::unsettledForApproval($token);
+            if ($unsettled !== []) {
+                throw ValidationException::withMessages(['decision' => 'Verify each required document, or mark it not applicable, before approving: '.implode(', ', $unsettled).'.']);
+            }
+
+            self::decide($token, $actor, 'approved', TokenActivityEvent::Approved, $note);
+            AuditService::record('approve-token', 'tokens', $token, [], ['file_status' => 'approved']);
+        });
+    }
+
+    public static function reject(Token $token, User $actor, string $reason): void
+    {
+        abort_unless($actor->isAdmin(), 403);
+        DB::transaction(function () use ($token, $actor, $reason): void {
+            $token = Token::query()->lockForUpdate()->findOrFail($token->id);
+            self::ensureUndecided($token);
+            self::decide($token, $actor, 'rejected', TokenActivityEvent::Rejected, $reason);
+            AuditService::record('reject-token', 'tokens', $token, [], ['file_status' => 'rejected']);
+        });
+    }
+
     /** @param array<string, mixed> $old */
     public static function recordFieldChanges(Token $token, array $old, User $actor, ?string $note = null): ?TokenActivity
     {
@@ -146,6 +212,10 @@ class TokenJourneyService
             if ($feedback->isEmpty()) {
                 throw ValidationException::withMessages(['feedback' => 'There is no feedback waiting for resubmission.']);
             }
+            $missing = TokenChecklistService::missingForSubmission($token);
+            if ($missing !== []) {
+                throw ValidationException::withMessages($missing);
+            }
 
             $latest = $feedback->last();
             $sender = $latest->creator;
@@ -206,6 +276,25 @@ class TokenJourneyService
         if (($token->file_status === 'approved' || ($old['file_status'] ?? null) === 'approved') && $token->accepted_at === null) {
             $token->update(['accepted_at' => ($old['file_status'] ?? null) === 'approved' ? ($old['updated_at'] ?? now()) : now()]);
         }
+    }
+
+    private static function ensureUndecided(Token $token): void
+    {
+        if ($token->isPortalLocked()) {
+            throw ValidationException::withMessages(['decision' => 'This token already has a final decision.']);
+        }
+    }
+
+    /** Sets the final token status with its note, recorded once in the status history and once for the portal. */
+    private static function decide(Token $token, User $actor, string $status, TokenActivityEvent $event, ?string $note): void
+    {
+        $old = $token->toArray();
+        $token->update(['file_status' => $status, 'updated_by' => $actor->id]);
+        self::recordStatusChanges($token, $old, $actor->id, $note);
+        self::record($token, $event, $actor, [
+            'note' => $note,
+            'changes' => ['status' => $status, 'status_history_id' => $token->statusHistories()->value('id')],
+        ]);
     }
 
     private static function transfer(Token $token, ?int $holderId, User $actor, string $remarks): TokenTransferHistory

@@ -15,13 +15,14 @@
     <div class="card">
         <div class="table-responsive">
             <table class="table table-hover mb-0">
-                <thead><tr><th class="ps-4">Category</th><th>Code</th><th>Tokens</th><th>Status</th><th class="text-end pe-4">Actions</th></tr></thead>
+                <thead><tr><th class="ps-4">Category</th><th>Code</th><th>Tokens</th><th>Required documents</th><th>Status</th><th class="text-end pe-4">Actions</th></tr></thead>
                 <tbody>
                     @forelse($categories as $category)
                         <tr>
                             <td class="ps-4"><strong>{{ $category->name }}</strong><div class="small text-secondary">{{ $category->description ?: 'No description' }}</div></td>
                             <td>{{ $category->code }}</td>
                             <td>{{ $category->tokens_count }}</td>
+                            <td>{{ $category->required_documents_count }}</td>
                             <td><span class="status {{ $category->is_active ? 'status-success' : 'status-danger' }}">{{ $category->is_active ? 'Active' : 'Inactive' }}</span></td>
                             <td class="text-end pe-4">
                                 <a class="btn btn-sm btn-light" href="{{ route('token-categories.edit', $category) }}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>
@@ -35,7 +36,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="text-center text-secondary py-5">No token categories found.</td></tr>
+                        <tr><td colspan="6" class="text-center text-secondary py-5">No token categories found.</td></tr>
                     @endforelse
                 </tbody>
             </table>

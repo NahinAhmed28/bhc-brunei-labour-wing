@@ -13,7 +13,7 @@ class TokenCategoryController extends Controller
     public function index(): View
     {
         $categories = TokenCategory::query()
-            ->withCount('tokens')
+            ->withCount(['tokens', 'documentRequirements as required_documents_count' => fn ($requirements) => $requirements->where('is_active', true)])
             ->orderBy('display_order')
             ->orderBy('name')
             ->paginate(15);
@@ -38,6 +38,8 @@ class TokenCategoryController extends Controller
 
     public function edit(TokenCategory $tokenCategory): View
     {
+        $tokenCategory->load('documentRequirements');
+
         return view('token-categories.form', compact('tokenCategory'));
     }
 

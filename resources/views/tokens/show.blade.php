@@ -55,6 +55,10 @@
                 </div>
             </div>
 
+            @if(auth()->user()->isAdmin())
+                @include('tokens.partials.review', ['token' => $token, 'checklistRows' => $checklistRows])
+            @endif
+
             <div class="card">
                 <div class="card-header bg-white p-4 d-flex justify-content-between align-items-center">
                     <div><h2 class="section-title mb-0">Attached workers</h2><small class="text-secondary">{{ $token->workers->count() }} of {{ $token->approved_workers ?: ($token->demanded_workers ?? $token->required_visa_attestation ?? $token->required_worker_changes ?? 'unlimited') }} permitted</small></div>

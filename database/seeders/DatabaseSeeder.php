@@ -38,6 +38,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             TokenCategorySeeder::class,
+            DocumentRequirementSeeder::class,
             CompanySeeder::class,
             AgencySeeder::class,
             TokenSeeder::class,
