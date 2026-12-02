@@ -99,7 +99,7 @@
                         <i class="bi bi-eye" aria-hidden="true"></i><span>View</span>
                     </button>
                     @if(auth()->user()->hasAnyRole('super-admin', 'administrator'))
-                        <a class="token-action token-action-edit" href="{{ route('tokens.edit', $token) }}">
+                        <a class="token-action token-action-edit" href="{{ $token->staffUrl(auth()->user()) }}">
                             <i class="bi bi-pencil-square" aria-hidden="true"></i><span>Edit</span>
                         </a>
                     @endif
@@ -189,7 +189,7 @@
                     <i class="bi bi-eye"></i>View details
                 </button>
                 @if(auth()->user()->hasAnyRole('super-admin', 'administrator'))
-                    <a class="token-action token-action-edit" href="{{ route('tokens.edit', $token) }}">
+                    <a class="token-action token-action-edit" href="{{ $token->staffUrl(auth()->user()) }}">
                         <i class="bi bi-pencil-square"></i>Edit
                     </a>
                 @endif

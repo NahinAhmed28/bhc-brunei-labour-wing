@@ -14,18 +14,20 @@
 
     <div class="card">
         <div class="card-body border-bottom">
-            <form class="filter-grid filter-grid-compact" method="get">
+            <form class="filter-grid filter-grid-compact" method="get" action="{{ route($type.'.index') }}" data-live-filter="master-results">
                 <div class="filter-search">
                     <label class="form-label" for="master-search">Search</label>
                     <input class="form-control" id="master-search" name="q" value="{{ request('q') }}" placeholder="Search by title, email or phone">
                 </div>
                 <div class="filter-actions">
                     <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search me-2" aria-hidden="true"></i>Search</button>
-                    <a class="btn btn-light" href="{{ route($type.'.index') }}"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Clear</a>
+                    <a class="btn btn-light" href="{{ route($type.'.index') }}" data-filter-clear><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Clear</a>
                 </div>
             </form>
+            <x-live-filter-status />
         </div>
 
+        <div id="master-results" aria-label="Records" aria-busy="false">
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
@@ -63,5 +65,6 @@
         </div>
 
         <x-list-pagination :paginator="$items" />
+        </div>
     </div>
 @endsection

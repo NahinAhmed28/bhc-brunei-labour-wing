@@ -87,21 +87,27 @@ class TokenJourneyTest extends TestCase
         $this->assertSame('Corrected quantity and signed letter attached.', $resubmitted->note);
         $this->assertDatabaseHas('token_transfer_histories', ['token_id' => $token->id, 'new_holder_id' => $admin->id, 'transferred_by' => $portal->id, 'remarks' => 'Resubmitted after feedback round 1']);
         $this->assertDatabaseHas('token_status_histories', ['token_id' => $token->id, 'new_value' => 'pending', 'changed_by' => $portal->id, 'note' => 'Resubmitted after feedback round 1: Corrected quantity and signed letter attached.']);
+        $this->assertNull($token->fresh()->received_at);
+        $this->assertNull($token->fresh()->received_by);
 
         $this->travel(1)->seconds();
         $this->actingAs($admin)->patch(route('tokens.feedback.resolve', ['token' => $token, 'feedback' => $feedback]))->assertRedirect();
         $this->assertDatabaseHas('token_feedback', ['id' => $feedback->id, 'resolved_by' => $admin->id]);
         $this->assertDatabaseHas('token_activities', ['token_id' => $token->id, 'event' => 'feedback-resolved', 'actor_id' => $admin->id, 'token_feedback_id' => $feedback->id]);
+        $this->get(route('tokens.show', $token))->assertSeeText('Full Token History')->assertSeeText('Submitted by agency')->assertSeeText('Feedback round 1');
+
+        $this->travel(1)->seconds();
+        $this->post(route('tokens.receive', $token))->assertRedirect(route('tokens.edit', $token));
+        $this->assertNotNull($token->fresh()->received_at);
 
         $this->travel(1)->seconds();
         $this->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 15, ['file_status' => 'approved']))->assertRedirect();
         $this->assertNotNull($token->fresh()->accepted_at);
         $this->assertDatabaseHas('token_status_histories', ['token_id' => $token->id, 'new_value' => 'approved', 'changed_by' => $admin->id]);
         $timeline = TokenTimelineService::forToken($token->fresh(), true);
-        $this->assertSame(['Submitted', 'Received', 'Sent back for update', 'Demand information updated', 'Document uploaded or replaced', 'Document uploaded or replaced', 'Resubmitted', 'Feedback resolved', 'Accepted by BHC (locked)'], $timeline->pluck('title')->all());
-        $this->assertCount(2, TokenTransferHistory::all());
+        $this->assertSame(['Submitted', 'Received', 'Sent back for update', 'Demand information updated', 'Document uploaded or replaced', 'Document uploaded or replaced', 'Resubmitted', 'Feedback resolved', 'Received', 'Accepted by BHC (locked)'], $timeline->pluck('title')->all());
+        $this->assertCount(3, TokenTransferHistory::all());
         $this->assertCount(3, TokenStatusHistory::all());
-        $this->get(route('tokens.show', $token))->assertSeeText('Full Token History')->assertSeeText('Submitted by agency')->assertSeeText('Feedback round 1');
         $this->get(route('tokens.modal', $token))->assertSeeText('Full token history')->assertSeeText('corrected-demand.pdf');
         $this->get(route('tokens.edit', $token))->assertSeeText('Full Token History')->assertSeeText('Feedback round 1');
     }
@@ -186,7 +192,7 @@ class TokenJourneyTest extends TestCase
     public function test_portal_timeline_redacts_internal_transfers_remarks_and_staff_fields(): void
     {
         [$portal, $admin, $company, $agency, $category] = $this->dependencies();
-        $token = $this->token($portal, $company, $agency, $category);
+        $token = $this->token($portal, $company, $agency, $category, ['received_at' => now()]);
         $holder = $this->user('administrator');
         $this->actingAs($admin)->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 12, [
             'current_holder_id' => $holder->id, 'remarks' => 'Secret internal remarks', 'change_reason' => 'Secret internal transfer note', 'bhc_number' => 'INTERNAL-BHC-REF',
@@ -210,7 +216,7 @@ class TokenJourneyTest extends TestCase
     public function test_acceptance_remains_locked_after_staff_change_the_status_again(): void
     {
         [$portal, $admin, $company, $agency, $category] = $this->dependencies();
-        $token = $this->token($portal, $company, $agency, $category);
+        $token = $this->token($portal, $company, $agency, $category, ['received_at' => now()]);
         $this->actingAs($admin)->post(route('tokens.feedback.store', $token), ['message' => 'Update the demand letter'])->assertRedirect();
         $this->put(route('tokens.update', $token), $this->staffPayload($company, $agency, $category, 10, ['file_status' => 'approved']))->assertRedirect();
         $acceptedAt = $token->fresh()->accepted_at;
@@ -241,7 +247,7 @@ class TokenJourneyTest extends TestCase
     public function test_staff_change_of_a_legacy_approved_token_without_an_acceptance_timestamp_keeps_it_locked(): void
     {
         [$portal, $admin, $company, $agency, $category] = $this->dependencies();
-        $token = $this->token($portal, $company, $agency, $category);
+        $token = $this->token($portal, $company, $agency, $category, ['received_at' => now()]);
         $this->actingAs($admin)->post(route('tokens.feedback.store', $token), ['message' => 'Update the demand letter'])->assertRedirect();
         $token->update(['file_status' => 'approved', 'accepted_at' => null]);
 
@@ -288,9 +294,10 @@ class TokenJourneyTest extends TestCase
         return User::factory()->create($attributes + ['role_id' => Role::firstOrCreate(['name' => $role], ['label' => $role])->id, 'is_active' => true]);
     }
 
-    private function token(User $creator, Company $company, Agency $agency, TokenCategory $category): Token
+    /** @param array<string, mixed> $attributes */
+    private function token(User $creator, Company $company, Agency $agency, TokenCategory $category, array $attributes = []): Token
     {
-        return Token::create([
+        return Token::create($attributes + [
             'token_number' => Token::randomNumber($category), 'token_category_id' => $category->id,
             'company_id' => $company->id, 'agency_id' => $agency->id, 'created_by' => $creator->id,
             'received_on' => today(), 'demanded_workers' => 10, 'submitted_via' => 'portal', 'file_status' => 'pending', 'boesl_status' => 'pending',

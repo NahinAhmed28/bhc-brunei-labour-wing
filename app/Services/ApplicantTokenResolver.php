@@ -67,7 +67,6 @@ class ApplicantTokenResolver
     }
 
     private static function normalizeName(?string $name): string
-
     {
         return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $name) ?? '');
     }

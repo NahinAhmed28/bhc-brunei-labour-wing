@@ -23,7 +23,7 @@
 
     <div class="card">
         <div class="card-body border-bottom">
-            <form class="filter-grid" method="get">
+            <form class="filter-grid" method="get" action="{{ route('audit.index') }}" data-live-filter="audit-results">
                 <div class="filter-search">
                     <label class="form-label" for="audit-search">Search</label>
                     <input class="form-control" id="audit-search" name="q" value="{{ request('q') }}" placeholder="Search module, action or reason">
@@ -69,11 +69,13 @@
                 </div>
                 <div class="filter-actions">
                     <button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-2" aria-hidden="true"></i>Apply filters</button>
-                    <a class="btn btn-light" href="{{ route('audit.index') }}"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Clear</a>
+                    <a class="btn btn-light" href="{{ route('audit.index') }}" data-filter-clear><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Clear</a>
                 </div>
             </form>
+            <x-live-filter-status />
         </div>
 
+        <div id="audit-results" aria-label="Audit entries" aria-busy="false">
         <div class="table-responsive">
             <table class="table mb-0">
                 <thead>
@@ -137,5 +139,6 @@
             </table>
         </div>
         <x-list-pagination :paginator="$logs" />
+        </div>
     </div>
 @endsection

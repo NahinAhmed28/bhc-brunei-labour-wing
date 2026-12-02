@@ -45,6 +45,38 @@ class SearchFilterLayoutTest extends TestCase
         ];
     }
 
+    #[DataProvider('liveFilterPages')]
+    public function test_list_filters_update_their_own_results(string $role, string $route, string $resultsId): void
+    {
+        $agency = Agency::create(['name' => 'Dhaka Workforce Agency', 'is_active' => true]);
+        $user = User::factory()->create([
+            'role_id' => Role::firstOrCreate(['name' => $role], ['label' => $role])->id, 'is_active' => true,
+            'agency_id' => $role === 'agency' ? $agency->id : null,
+        ]);
+
+        $html = $this->actingAs($user)->get(route($route))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<form[^>]*action="'.preg_quote(route($route), '/').'"[^>]*data-live-filter="'.$resultsId.'"/', $html);
+        $this->assertSame(1, substr_count($html, 'id="'.$resultsId.'"'));
+        $this->assertStringContainsString('<table', explode('id="'.$resultsId.'"', $html)[1]);
+        $this->assertStringContainsString('data-filter-clear', $html);
+        $this->assertStringContainsString('data-live-filter-status', $html);
+        $this->assertSame(1, substr_count($html, 'assets/js/table-filters.js'));
+        $this->assertStringContainsString('type="submit"', explode('</form>', explode('data-live-filter=', $html)[1])[0]);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function liveFilterPages(): array
+    {
+        return [
+            'audit' => ['super-admin', 'audit.index', 'audit-results'],
+            'companies' => ['super-admin', 'companies.index', 'master-results'],
+            'agencies' => ['super-admin', 'agencies.index', 'master-results'],
+            'agency users' => ['super-admin', 'portal-users.index', 'portal-user-results'],
+            'agency tokens' => ['agency', 'portal.tokens.index', 'portal-token-results'],
+        ];
+    }
+
     public function test_token_company_and_agency_filters_accept_partial_names(): void
     {
         $role = Role::create(['name' => 'super-admin', 'label' => 'Super Administrator']);

@@ -75,7 +75,7 @@ class DemandLetterChecklistServiceTest extends TestCase
         foreach ($slots as $slot) {
             $this->assertSame('Upload the Recommended Worker '.$slot.' document.', $missing['documents.'.$section->id.'-'.$slot]);
         }
-        $this->assertArrayNotHasKey('documents.'.$this->requirement('Additional supporting documents')->id, $missing);
+        $this->assertSame('Upload the Additional supporting documents document or explain why it is not available.', $missing['documents.'.$this->requirement('Additional supporting documents')->id]);
     }
 
     public function test_a_recommended_worker_dropped_from_the_token_keeps_its_files_listed_but_takes_no_new_ones(): void

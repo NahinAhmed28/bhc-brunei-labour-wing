@@ -14,9 +14,6 @@
         <div class="d-flex gap-2">
             <a class="btn btn-outline-primary" href="{{ route('tokens.pdf', $token) }}" target="_blank" rel="noopener"><i class="bi bi-file-pdf me-2"></i>View PDF</a>
             <a class="btn btn-outline-primary" href="{{ route('tokens.pdf', [$token, 'download' => 1]) }}"><i class="bi bi-download me-2" aria-hidden="true"></i>Download PDF</a>
-            @if(auth()->user()->hasAnyRole('super-admin', 'administrator'))
-                <a class="btn btn-primary" href="{{ route('tokens.edit', $token) }}">Edit</a>
-            @endif
         </div>
     </div>
 
@@ -62,26 +59,7 @@
                 @include('tokens.partials.required-documents', ['checklistRows' => $checklistRows, 'variant' => 'page'])
             @endif
 
-            <div class="card">
-                <div class="card-header bg-white p-4 d-flex justify-content-between align-items-center">
-                    <div><h2 class="section-title mb-0">Attached workers</h2><small class="text-secondary">{{ $token->workers->count() }} of {{ $token->approved_workers ?: ($token->demanded_workers ?? $token->required_visa_attestation ?? $token->required_worker_changes ?? 'unlimited') }} permitted</small></div>
-                    @if(auth()->user()->hasAnyRole('super-admin', 'administrator', 'data-entry'))
-                        <a class="btn btn-sm btn-primary" href="{{ route('workers.create', ['token_id' => $token->id]) }}">Add worker</a>
-                    @endif
-                </div>
-                <div class="table-responsive">
-                    <table class="table mb-0">
-                        <thead><tr><th class="ps-4">Worker</th><th>Passport</th><th>Registration</th><th>Visa</th><th class="pe-4">Action</th></tr></thead>
-                        <tbody>
-                            @forelse($token->workers as $worker)
-                                <tr><td class="ps-4"><strong>{{ $worker->full_name }}</strong></td><td>{{ $worker->passport_number }}</td><td>{{ $worker->registration_number ?: '—' }}</td><td><span class="status">{{ ucfirst($worker->visa_status) }}</span></td><td class="pe-4"><a class="btn btn-sm btn-light" href="{{ route('workers.show', $worker) }}">View</a></td></tr>
-                            @empty
-                                <tr><td colspan="5" class="text-center text-secondary py-4">No workers linked yet.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            @include('tokens.partials.attached-workers')
         </div>
 
         <div class="col-xl-4">
@@ -120,19 +98,30 @@
             </div>
 
             @endif
-            @if(auth()->user()->isSuperAdmin() && $token->file_status !== 'cancelled')
-                <div class="card border-danger-subtle">
-                    <div class="card-body">
-                        <h2 class="section-title text-danger">Cancel token</h2>
-                        <p class="small text-secondary">The token remains searchable and its history is preserved.</p>
-                        <form method="post" action="{{ route('tokens.cancel', $token) }}" data-confirm="Cancel this token?">
-                            @csrf
-                            <input class="form-control mb-2" name="reason" placeholder="Reason for cancellation" required>
-                            <button class="btn btn-outline-danger w-100">Cancel token</button>
-                        </form>
-                    </div>
-                </div>
-            @endif
+            @include('tokens.partials.cancel')
         </div>
     </div>
 @endsection
+
+@includeWhen(auth()->user()->isAdmin(), 'tokens.partials.fresh-page')
+
+@push('scripts')
+<script>
+// Replaces this page in the history once the token is received, so Back never returns to the review.
+document.querySelectorAll('[data-receive-form]').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        form.querySelector('button').disabled = true;
+        fetch(form.action, {method: 'POST', body: new FormData(form), headers: {Accept: 'application/json'}})
+            .then(function (response) { return response.json(); })
+            .then(function (result) {
+                if (!result.redirect) {
+                    throw new Error('Not received');
+                }
+                window.location.replace(result.redirect);
+            })
+            .catch(function () { form.submit(); });
+    });
+});
+</script>
+@endpush

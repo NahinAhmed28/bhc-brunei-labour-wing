@@ -41,6 +41,7 @@ class DatabaseSeeder extends Seeder
             DocumentRequirementSeeder::class,
             CompanySeeder::class,
             AgencySeeder::class,
+            AgencyPortalUserSeeder::class,
             TokenSeeder::class,
             WorkerSeeder::class,
             HistorySeeder::class,

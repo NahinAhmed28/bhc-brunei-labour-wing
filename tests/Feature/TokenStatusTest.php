@@ -64,7 +64,7 @@ class TokenStatusTest extends TestCase
         preg_match('/name="boesl_status">(.*?)<\/select>/s', $form->getContent(), $boesl);
         $this->assertSame(['Pending', 'Sent to BOESL', 'Rejected', 'Returned'], array_map('trim', array_map('strip_tags', preg_split('/<\/option>/', trim($boesl[1]), -1, PREG_SPLIT_NO_EMPTY))));
 
-        $this->actingAs($this->superAdmin)->get(route('tokens.show', $token))->assertSeeTextInOrder(['Send to BOESL', 'Sent to BOESL']);
+        $this->actingAs($this->user('viewer'))->get(route('tokens.show', $token))->assertSeeTextInOrder(['Send to BOESL', 'Sent to BOESL']);
     }
 
     public function test_new_tokens_start_pending_for_both_statuses(): void
@@ -103,9 +103,9 @@ class TokenStatusTest extends TestCase
         $token = $this->token();
         $this->actingAs($this->superAdmin)->put(route('tokens.update', $token), $this->payload(['file_status' => 'approved']));
 
-        foreach (['viewer', 'data-entry', 'administrator'] as $role) {
+        foreach (['viewer' => 'tokens.show', 'data-entry' => 'tokens.show', 'administrator' => 'tokens.edit'] as $role => $page) {
             $user = $this->user($role);
-            $this->actingAs($user)->get(route('tokens.show', $token))->assertOk()
+            $this->actingAs($user)->get(route($page, $token))->assertOk()
                 ->assertSeeTextInOrder(['Status History', 'Token status:', 'Pending', 'Approved', 'Super Sadia']);
             $this->actingAs($user)->get(route('tokens.modal', $token))->assertOk()
                 ->assertSeeTextInOrder(['Status history', 'Token status:', 'Pending', 'Approved']);

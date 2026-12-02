@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\DocumentReviewStatus;
+use App\Services\TokenChecklistService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -82,7 +83,8 @@ class TokenChecklistItem extends Model
     /** Whether the agency explained why a document that may be explained instead is not available. */
     public function hasException(): bool
     {
-        return ! $this->isProvided() && filled($this->exception_reason) && (bool) $this->requirement?->allows_exception;
+        return ! $this->isProvided() && filled($this->exception_reason)
+            && $this->requirement !== null && TokenChecklistService::acceptsException($this->requirement);
     }
 
     public function reviewStatus(): DocumentReviewStatus

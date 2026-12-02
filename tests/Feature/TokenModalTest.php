@@ -86,7 +86,8 @@ class TokenModalTest extends TestCase
         $response->assertSeeText('Workers');
         $response->assertSeeText('File transfer history');
         $response->assertSeeText('Documents');
-        $response->assertSeeText('Official attachments');
+        $response->assertSeeText('Document previews');
+        $response->assertSee('aria-label="Visa Attestation document previews"', false);
         $response->assertSeeText('Confirmation Letter');
         $response->assertSeeText('Demand Letter');
         $response->assertSeeText('Record information');

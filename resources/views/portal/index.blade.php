@@ -13,7 +13,7 @@
 
     <div class="card mb-4">
         <div class="card-body p-4">
-            <form method="get" action="{{ route('portal.tokens.index') }}" class="row g-3 align-items-end" role="search">
+            <form method="get" action="{{ route('portal.tokens.index') }}" class="row g-3 align-items-end" role="search" data-live-filter="portal-token-results">
                 <div class="col-md-7">
                     <label class="form-label" for="portal-token-search">Search tokens</label>
                     <input class="form-control" id="portal-token-search" type="search" name="q" value="{{ request('q') }}" placeholder="Token number, company or agency" maxlength="255">
@@ -29,14 +29,13 @@
                     </div>
                 </div>
                 <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Search</button></div>
-                @if(request()->filled('q') || request()->boolean('action_needed') || request()->boolean('drafts'))
-                    <div class="col-12"><a class="small" href="{{ route('portal.tokens.index') }}">Clear filters</a></div>
-                @endif
+                <div class="col-12"><a class="small" href="{{ route('portal.tokens.index') }}" data-filter-clear>Clear filters</a></div>
             </form>
+            <x-live-filter-status />
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="portal-token-results" aria-label="Your tokens" aria-busy="false">
         <div class="card-header bg-white p-4"><h2 class="section-title mb-0">{{ number_format($tokens->total()) }} matching {{ $tokens->total() === 1 ? 'token' : 'tokens' }}</h2></div>
         @include('portal.partials.token-table', ['tokens' => $tokens])
         <x-list-pagination :paginator="$tokens" />

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsurePortalAccess;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureTokenStage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['role' => EnsureRole::class]);
+        $middleware->alias(['role' => EnsureRole::class, 'token.stage' => EnsureTokenStage::class]);
         $middleware->web(append: [EnsurePortalAccess::class]);
         $middleware->redirectUsersTo(fn (Request $request): string => route($request->user()?->isPortalUser() ? 'portal.dashboard' : 'dashboard'));
     })

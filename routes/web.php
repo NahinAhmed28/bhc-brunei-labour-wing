@@ -58,16 +58,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/tokens/{token}/workers/modal', [TokenController::class, 'workersModal'])->name('tokens.workers.modal');
     Route::get('/tokens/{token}/pdf', [TokenController::class, 'pdf'])->name('tokens.pdf');
     Route::middleware('role:super-admin,administrator')->group(function () {
-        Route::post('/tokens/{token}/receive', [TokenFeedbackController::class, 'receive'])->name('tokens.receive');
+        Route::post('/tokens/{token}/receive', [TokenFeedbackController::class, 'receive'])->name('tokens.receive')->middleware('token.stage:review');
         Route::post('/tokens/{token}/feedback', [TokenFeedbackController::class, 'store'])->name('tokens.feedback.store');
         Route::patch('/tokens/{token}/feedback/{feedback}/resolve', [TokenFeedbackController::class, 'resolve'])->name('tokens.feedback.resolve');
-        Route::put('/tokens/{token}/review', [TokenReviewController::class, 'update'])->name('tokens.review.update');
-        Route::resource('tokens', TokenController::class)->only('create', 'store', 'edit', 'update');
+        Route::put('/tokens/{token}/review', [TokenReviewController::class, 'update'])->name('tokens.review.update')->middleware('token.stage:review');
+        Route::resource('tokens', TokenController::class)->only('create', 'store');
+        Route::resource('tokens', TokenController::class)->only('edit', 'update')->middleware('token.stage:edit');
         Route::post('/tokens/{token}/cancel', [TokenController::class, 'cancel'])->name('tokens.cancel');
-        Route::post('/tokens/{token}/documents', [DocumentController::class, 'storeToken'])->name('tokens.documents.store');
-        Route::put('/tokens/{token}/documents/{document}', [DocumentController::class, 'updateToken'])->name('tokens.documents.update');
+        Route::post('/tokens/{token}/documents', [DocumentController::class, 'storeToken'])->name('tokens.documents.store')->middleware('token.stage:edit');
+        Route::put('/tokens/{token}/documents/{document}', [DocumentController::class, 'updateToken'])->name('tokens.documents.update')->middleware('token.stage:edit');
     });
-    Route::resource('tokens', TokenController::class)->only('show');
+    Route::resource('tokens', TokenController::class)->only('show')->middleware('token.stage:review');
     Route::resource('workers', WorkerController::class)->only('index');
     Route::middleware('role:super-admin,administrator,data-entry')->group(function () {
         Route::resource('workers', WorkerController::class)->only('create', 'store', 'edit', 'update');

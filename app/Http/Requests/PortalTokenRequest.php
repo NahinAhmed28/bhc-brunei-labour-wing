@@ -221,7 +221,7 @@ class PortalTokenRequest extends FormRequest
             if ($requirement->accepts_attested_demand_letter || $requirement->reusable_for_company) {
                 $rules['attested_source.'.$key] = ['nullable', Rule::in(['portal', 'upload'])];
             }
-            $rules['exception_reasons.'.$key] = $requirement->allows_exception ? ['nullable', 'string', 'max:2000'] : ['prohibited'];
+            $rules['exception_reasons.'.$key] = TokenChecklistService::acceptsException($requirement) ? ['nullable', 'string', 'max:2000'] : ['prohibited'];
         }
 
         return $rules;

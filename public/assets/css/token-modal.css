@@ -301,10 +301,19 @@
     padding: .9rem 1rem .75rem;
 }
 
-.token-document-slot-header h3 {
+.token-document-slot-header strong {
     margin: .15rem 0 0;
     color: var(--ink);
     font-size: .95rem;
+}
+
+summary.token-document-slot-header {
+    cursor: pointer;
+}
+
+summary.token-document-slot-header:focus-visible {
+    outline: 2px solid var(--brunei-gold);
+    outline-offset: -2px;
 }
 
 .token-document-kicker {

@@ -8,7 +8,7 @@
     @php
         $isModal = ($variant ?? 'page') === 'modal';
         $canOpenRestricted = auth()->user()->isAdmin();
-        $requiredRows = $checklistRows->filter(fn (array $row): bool => $row['applies'] && $row['requirement']->is_required);
+        $requiredRows = $checklistRows->filter(fn (array $row): bool => $row['applies'] && \App\Services\TokenChecklistService::isRequired($row['requirement']));
         $providedCount = $requiredRows->filter(fn (array $row): bool => (bool) $row['item']?->isProvided())->count();
         $explainedCount = $requiredRows->filter(fn (array $row): bool => (bool) $row['item']?->hasException())->count();
         $summary = $providedCount.' of '.$requiredRows->count().' required documents provided'.($explainedCount ? ', '.$explainedCount.' explained' : '');
@@ -44,7 +44,7 @@
                     @if($slot > 0)<div class="small text-secondary">{{ $requirement->name }}</div>@endif
                     <div class="d-flex flex-wrap gap-1 mt-1">
                         @if($requirement->checklist_reference)<span class="badge text-bg-light">Ref. {{ $requirement->checklist_reference }}</span>@endif
-                        <span class="badge text-bg-light">{{ $requirement->is_required ? 'Required' : 'Optional' }}</span>
+                        <span class="badge text-bg-light">{{ \App\Services\TokenChecklistService::isRequired($requirement) ? 'Required' : 'Optional' }}</span>
                         @unless($applies)<span class="badge text-bg-warning">No longer required</span>@endunless
                         @if($requirement->is_sensitive)<span class="badge text-bg-light"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Restricted</span>@endif
                     </div>

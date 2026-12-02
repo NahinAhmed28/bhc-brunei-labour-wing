@@ -105,7 +105,7 @@ class TokenController extends Controller
             return $t;
         });
 
-        return redirect()->route('tokens.show', $token)->with('success', 'Token created. Printable PDF is ready.');
+        return redirect()->to($token->staffUrl($r->user()))->with('success', 'Token created. Printable PDF is ready.');
     }
 
     public function show(Token $token)
@@ -163,7 +163,7 @@ class TokenController extends Controller
 
     public function edit(Token $token)
     {
-        $token->load(['creator.role', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy']);
+        $token->load(['creator.role', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy', 'workers']);
         $tokenDocuments = $this->latestTokenDocumentCollections($token->documents()
             ->whereNull('worker_id')
             ->whereIn('type', ['confirmation-letter', 'demand-letter'])
@@ -173,8 +173,9 @@ class TokenController extends Controller
 
         $timeline = TokenTimelineService::forToken($token);
         $token->load('feedback.creator', 'feedback.resolver');
+        $checklistRows = TokenChecklistService::rows($token);
 
-        return view('tokens.form', $this->formData($token) + compact('tokenDocuments', 'timeline'));
+        return view('tokens.form', $this->formData($token) + compact('tokenDocuments', 'timeline', 'checklistRows'));
     }
 
     public function update(TokenRequest $r, Token $token)
@@ -220,6 +221,9 @@ class TokenController extends Controller
 
         DB::transaction(function () use ($r, $token, $data, $changeReason, $statusNote, $protected) {
             $token = Token::query()->lockForUpdate()->findOrFail($token->id);
+            if ($token->isAwaitingReceipt()) {
+                throw ValidationException::withMessages(['token' => 'Receive this token before editing it.']);
+            }
             $old = $token->toArray();
             if ($token->file_status === 'cancelled' || $token->cancelled_at !== null) {
                 unset($data['file_status']);

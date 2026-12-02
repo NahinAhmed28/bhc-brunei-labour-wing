@@ -4,7 +4,7 @@
         <div class="card-body p-4">
             @if($token->isAwaitingReceipt())
                 <div class="alert alert-info">This portal submission is waiting to be received.</div>
-                <form method="post" action="{{ route('tokens.receive', $token) }}" class="mb-4">
+                <form method="post" action="{{ route('tokens.receive', $token) }}" class="mb-4" data-receive-form>
                     @csrf
                     <button class="btn btn-primary">Receive submission</button>
                 </form>

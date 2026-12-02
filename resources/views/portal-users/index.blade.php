@@ -14,18 +14,20 @@
 
     <div class="card">
         <div class="card-body border-bottom">
-            <form class="filter-grid filter-grid-compact" method="get" role="search">
+            <form class="filter-grid filter-grid-compact" method="get" role="search" action="{{ route('portal-users.index') }}" data-live-filter="portal-user-results">
                 <div class="filter-search">
                     <label class="form-label" for="portal-user-search">Search</label>
                     <input class="form-control" id="portal-user-search" name="q" value="{{ request('q') }}" placeholder="Name, email or agency" maxlength="255">
                 </div>
                 <div class="filter-actions">
                     <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search me-2" aria-hidden="true"></i>Search</button>
-                    <a class="btn btn-light" href="{{ route('portal-users.index') }}"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Clear</a>
+                    <a class="btn btn-light" href="{{ route('portal-users.index') }}" data-filter-clear><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Clear</a>
                 </div>
             </form>
+            <x-live-filter-status />
         </div>
 
+        <div id="portal-user-results" aria-label="Agency users" aria-busy="false">
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
@@ -62,5 +64,6 @@
         </div>
 
         <x-list-pagination :paginator="$users" />
+        </div>
     </div>
 @endsection

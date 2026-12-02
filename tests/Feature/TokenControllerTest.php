@@ -53,7 +53,7 @@ class TokenControllerTest extends TestCase
 
         $token = Token::query()->sole();
 
-        $response->assertRedirect(route('tokens.show', $token));
+        $response->assertRedirect(route('tokens.edit', $token));
         $this->assertSame($administrator->id, $token->created_by);
         $this->assertSame($administrator->id, $token->current_holder_id);
         $this->assertSame($administrator->name, $token->received_by);
@@ -107,7 +107,7 @@ class TokenControllerTest extends TestCase
 
         $token = Token::sole();
 
-        $response->assertRedirect(route('tokens.show', $token));
+        $response->assertRedirect(route('tokens.edit', $token));
         $this->assertDatabaseHas('tokens', [
             'id' => $token->id,
             'demanded_workers' => 60,
@@ -151,7 +151,7 @@ class TokenControllerTest extends TestCase
 
         $token = Token::sole();
 
-        $response->assertRedirect(route('tokens.show', $token));
+        $response->assertRedirect(route('tokens.edit', $token));
         $this->assertNull($token->demanded_workers);
         $this->assertFalse($token->pre_selected);
     }
@@ -195,7 +195,7 @@ class TokenControllerTest extends TestCase
 
         $token = Token::sole();
 
-        $response->assertRedirect(route('tokens.show', $token));
+        $response->assertRedirect(route('tokens.edit', $token));
         $this->assertSame(7, $token->required_worker_changes);
         $this->assertNull($token->demanded_workers);
         $this->assertNull($token->required_visa_attestation);
@@ -470,6 +470,7 @@ class TokenControllerTest extends TestCase
     {
         [$administrator, $company, $agency, $category] = $this->createTokenDependencies();
         $token = $this->createToken($administrator, $company, $agency, $category);
+        $token->update(['submitted_via' => 'portal']);
 
         $response = $this->actingAs($administrator)->get(route('tokens.show', $token));
 
@@ -485,7 +486,7 @@ class TokenControllerTest extends TestCase
         $response->assertSeeText('Download PDF');
     }
 
-    public function test_token_edit_page_opens_the_pdf_in_a_new_tab(): void
+    public function test_token_edit_page_opens_the_pdf_in_a_new_tab_and_offers_its_download(): void
     {
         [$administrator, $company, $agency, $category] = $this->createTokenDependencies();
         $token = $this->createToken($administrator, $company, $agency, $category);
@@ -497,6 +498,8 @@ class TokenControllerTest extends TestCase
             false,
         );
         $response->assertSeeText('View Token PDF');
+        $response->assertSee('href="'.route('tokens.pdf', [$token, 'download' => 1]).'"', false);
+        $response->assertSeeText('Download PDF');
     }
 
     public function test_token_pdf_is_displayed_inline_instead_of_downloaded(): void

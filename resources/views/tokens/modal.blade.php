@@ -169,48 +169,7 @@
             </section>
         </div>
 
-        <aside class="col-lg-5 token-document-pane" aria-label="Official document previews">
-            <div class="token-document-pane-header">
-                <span class="detail-label">Official attachments</span>
-                <strong>Confirmation and demand letters</strong>
-                <p class="mb-0">Preview or download the letters attached to this token.</p>
-            </div>
-
-            @foreach(['confirmation-letter' => 'Confirmation Letter', 'demand-letter' => 'Demand Letter'] as $type => $label)
-                @php($documents = $tokenDocuments->get($type, collect()))
-
-                @forelse($documents as $document)
-                    <section class="token-document-slot">
-                        <div class="token-document-slot-header">
-                            <div>
-                                <span class="token-document-kicker">Version {{ $document->version }}</span>
-                                <h3>{{ $label }}</h3>
-                            </div>
-                            <a class="btn btn-sm btn-light" href="{{ route('documents.download', $document) }}">
-                                <i class="bi bi-download me-1" aria-hidden="true"></i>Download
-                            </a>
-                        </div>
-
-                        <div class="token-document-preview">
-                            @if(str_starts_with($document->mime_type, 'image/'))
-                                <img src="{{ route('documents.preview', $document) }}" alt="Preview of {{ $label }} for {{ $token->token_number }}">
-                            @else
-                                <iframe src="{{ route('documents.preview', $document) }}" title="Preview of {{ $label }} for {{ $token->token_number }}"></iframe>
-                            @endif
-                        </div>
-                        <p class="token-document-filename mb-0">{{ $document->original_name }} · {{ number_format($document->size / 1024, 1) }} KB</p>
-                    </section>
-                @empty
-                    <section class="token-document-slot">
-                        <div class="token-document-empty">
-                            <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
-                            <p class="mb-0">No {{ strtolower($label) }} has been uploaded.</p>
-                        </div>
-                    </section>
-                @endforelse
-
-            @endforeach
-        </aside>
+        @include('tokens.partials.document-previews')
     </div>
 </div>
 
@@ -220,6 +179,6 @@
         <i class="bi bi-file-pdf me-2" aria-hidden="true"></i>View PDF
     </a>
     @if(auth()->user()->hasAnyRole('super-admin', 'administrator'))
-        <a class="btn btn-primary" href="{{ route('tokens.edit', $token) }}"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Edit token</a>
+        <a class="btn btn-primary" href="{{ $token->staffUrl(auth()->user()) }}"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Edit token</a>
     @endif
 </div>

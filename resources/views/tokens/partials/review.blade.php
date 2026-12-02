@@ -38,7 +38,7 @@
                             <div class="col-lg-5">
                                 <strong>{{ $loop->iteration }}. {{ $label }}</strong>
                                 @if($requirement->checklist_reference)<span class="badge text-bg-light ms-1">Ref. {{ $requirement->checklist_reference }}</span>@endif
-                                @unless($requirement->is_required)<span class="badge text-bg-light ms-1">Optional</span>@endunless
+                                @unless(\App\Services\TokenChecklistService::isRequired($requirement))<span class="badge text-bg-light ms-1">Optional</span>@endunless
                                 @unless($applies)<span class="badge text-bg-warning ms-1">No longer required</span>@endunless
                                 @if($requirement->is_sensitive)<span class="badge text-bg-light ms-1"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Restricted</span>@endif
                                 @if($slot > 0)<div class="small text-secondary">{{ $requirement->name }}</div>@endif

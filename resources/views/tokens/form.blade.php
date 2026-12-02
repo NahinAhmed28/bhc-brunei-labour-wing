@@ -4,18 +4,24 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
     <div>
-        <a class="small text-decoration-none" href="{{ $token->exists ? route('tokens.show', $token) : route('tokens.index') }}">
+        <a class="small text-decoration-none" href="{{ route('tokens.index') }}">
             <i class="bi bi-arrow-left me-1"></i>Back
         </a>
         <div class="page-eyebrow mt-3">{{ $token->exists ? $token->token_number : 'New controlled record' }}</div>
         <h1 class="page-title">{{ $token->exists ? 'Edit Token Submission' : 'Create Token' }}</h1>
         @if($token->isPortalSubmission())<span class="badge text-bg-info">Submitted by agency</span>@endif
+        @if($token->exists)
+            <p class="small text-secondary mb-1">Created by {{ $token->creator->name }}@if($token->supportsRecommendedWorkers()) &middot; Recommended workers: {{ $token->recommended_workers ?? 'Not given' }}@endif</p>
+        @endif
         <p class="page-lead mb-0">Protected company, agency and demand values can only be changed by a Super Administrator and require a reason.</p>
     </div>
     @if($token->exists)
-        <a class="btn btn-outline-primary" href="{{ route('tokens.pdf', $token) }}" target="_blank" rel="noopener">
-            <i class="bi bi-file-pdf me-2" aria-hidden="true"></i>View Token PDF
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-primary" href="{{ route('tokens.pdf', $token) }}" target="_blank" rel="noopener">
+                <i class="bi bi-file-pdf me-2" aria-hidden="true"></i>View Token PDF
+            </a>
+            <a class="btn btn-outline-primary" href="{{ route('tokens.pdf', [$token, 'download' => 1]) }}"><i class="bi bi-download me-2" aria-hidden="true"></i>Download PDF</a>
+        </div>
     @endif
 </div>
 
@@ -297,7 +303,10 @@
 </form>
 
 @if($token->exists)
+    @include('tokens.partials.fresh-page')
     @include('tokens.partials.feedback')
+    @include('tokens.partials.required-documents', ['checklistRows' => $checklistRows, 'variant' => 'page'])
+    <div class="mb-4">@include('tokens.partials.attached-workers')</div>
     <div class="card mb-4">
         <div class="card-header bg-white p-4">
             <div class="d-flex align-items-center justify-content-between gap-3">
@@ -413,7 +422,16 @@
             </div>
         </div>
     </div>
+    <div class="card mt-4" id="status-history">
+        <div class="card-header bg-white p-4"><h2 class="section-title mb-0">Status History</h2><small class="text-secondary">Send to BOESL and token status</small></div>
+        <div class="card-body p-4">
+            <div class="timeline">
+                @include('tokens.partials.status-history')
+            </div>
+        </div>
+    </div>
     @endif
+    <div class="mt-4">@include('tokens.partials.cancel')</div>
 @endif
 
 @push('scripts')

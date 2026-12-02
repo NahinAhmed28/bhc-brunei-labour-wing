@@ -35,6 +35,9 @@ class TokenCategoryControllerTest extends TestCase
             'module' => 'token-categories',
             'action' => 'create',
         ]);
+        $sections = TokenCategory::sole()->documentRequirements()->with('checkpoints')->get();
+        $this->assertCount(10, $sections->where('per_recommended_worker', false));
+        $this->assertCount(5, $sections->sole('per_recommended_worker', true)->checkpoints);
     }
 
     public function test_duplicate_category_code_is_rejected(): void

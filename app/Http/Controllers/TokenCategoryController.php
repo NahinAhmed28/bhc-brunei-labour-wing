@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\TokenCategoryRequest;
 use App\Models\TokenCategory;
 use App\Services\AuditService;
+use App\Services\StandardDocumentChecklist;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 class TokenCategoryController extends Controller
 {
@@ -28,10 +30,15 @@ class TokenCategoryController extends Controller
 
     public function store(TokenCategoryRequest $request): RedirectResponse
     {
-        $tokenCategory = TokenCategory::create($request->safe()->except('is_active') + [
-            'is_active' => $request->boolean('is_active', true),
-        ]);
-        AuditService::record('create', 'token-categories', $tokenCategory, [], $tokenCategory->toArray());
+        DB::transaction(function () use ($request): void {
+            $tokenCategory = TokenCategory::create($request->safe()->except('is_active') + [
+                'is_active' => $request->boolean('is_active', true),
+            ]);
+            if (! $tokenCategory->isVisaAttestation()) {
+                StandardDocumentChecklist::initialize($tokenCategory->id);
+            }
+            AuditService::record('create', 'token-categories', $tokenCategory, [], $tokenCategory->toArray());
+        });
 
         return redirect()->route('token-categories.index')->with('success', 'Token category created.');
     }

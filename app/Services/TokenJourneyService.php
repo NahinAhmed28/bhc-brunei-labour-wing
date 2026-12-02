@@ -203,6 +203,10 @@ class TokenJourneyService
         });
     }
 
+    /**
+     * A resubmitted token must be received again, because administrators review it only before receipt. A
+     * portal submission stays with the administrator who sent the feedback; any other token joins the receive queue.
+     */
     public static function resubmit(Token $token, User $actor, ?string $note = null): void
     {
         DB::transaction(function () use ($token, $actor, $note): void {
@@ -219,11 +223,9 @@ class TokenJourneyService
 
             $latest = $feedback->last();
             $sender = $latest->creator;
-            $holderId = $sender?->is_active && ! $sender->isPortalUser() ? $sender->id : null;
+            $holderId = $token->isPortalSubmission() && $sender?->is_active && ! $sender->isPortalUser() ? $sender->id : null;
             $transfer = self::transfer($token, $holderId, $actor, 'Resubmitted after feedback round '.$latest->round);
-            if ($holderId === null) {
-                $token->update(['received_at' => null, 'received_by' => null]);
-            }
+            $token->update(['received_at' => null, 'received_by' => null]);
             $old = $token->toArray();
             $token->update(['file_status' => 'pending', 'updated_by' => $actor->id]);
             $statusNote = 'Resubmitted after feedback '.implode(', ', $feedback->map(fn (TokenFeedback $item): string => 'round '.$item->round)->all()).($note ? ': '.$note : '');

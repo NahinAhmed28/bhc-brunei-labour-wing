@@ -132,7 +132,7 @@ class PortalReturnedDocumentTest extends TestCase
     public function test_staff_uploads_cannot_overwrite_the_portal_note(): void
     {
         Storage::fake('local');
-        [, $token, $original] = $this->sentBackTokenWithDemandLetter(['portal_notes' => 'Applicant note.']);
+        [, $token, $original] = $this->sentBackTokenWithDemandLetter(['portal_notes' => 'Applicant note.', 'received_at' => now()]);
 
         $response = $this->actingAs($this->user('super-admin'))->put(route('tokens.documents.update', [$token, $original]), [
             'type' => 'demand-letter', 'file' => UploadedFile::fake()->create('staff-copy.pdf', 20, 'application/pdf'), 'portal_notes' => 'Overwritten by staff',
@@ -155,9 +155,11 @@ class PortalReturnedDocumentTest extends TestCase
         $admin = $this->user('super-admin');
 
         $this->get(route('portal.tokens.show', $token))->assertSee(e($note), false)->assertDontSee($note, false);
-        foreach (['tokens.show', 'tokens.edit', 'tokens.modal'] as $route) {
+        foreach (['tokens.show', 'tokens.modal'] as $route) {
             $this->actingAs($admin)->get(route($route, $token))->assertSee(e($note), false)->assertDontSee($note, false);
         }
+        $token->update(['received_at' => now()]);
+        $this->get(route('tokens.edit', $token))->assertSee(e($note), false)->assertDontSee($note, false);
     }
 
     /**

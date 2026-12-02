@@ -118,6 +118,46 @@ class TokenRequiredDocumentsTest extends TestCase
             ->assertSee('href="'.route('documents.download', $passport).'"', false);
     }
 
+    public function test_the_popup_previews_the_documents_of_the_tokens_own_category_and_opens_the_first_unrestricted_one(): void
+    {
+        $token = $this->visaAttestationToken();
+        $passport = $this->attach($token, $this->requirement($this->visaAttestation, 'Visa and passport'), 'worker-passport.pdf');
+        $receipt = $this->attach($token, $this->requirement($this->visaAttestation, 'Payment receipt'), 'receipt.pdf');
+
+        $previews = $this->previews($this->actingAs($this->staff('administrator'))->get(route('tokens.modal', $token))->assertOk()
+            ->assertSee('aria-label="Visa Attestation document previews"', false)->getContent());
+
+        $this->assertStringContainsString('src="'.route('documents.preview', $receipt).'"', $previews['Payment receipt']['html']);
+        $this->assertStringContainsString('src="'.route('documents.preview', $passport).'"', $previews['Visa and passport']['html']);
+        $this->assertStringContainsString('Not uploaded', $previews['BOESL confirmation']['html']);
+        $this->assertSame(['Payment receipt'], array_keys(array_filter($previews, fn (array $preview): bool => $preview['open'])));
+        $this->assertArrayNotHasKey('Confirmation Letter', $previews);
+        $this->assertArrayNotHasKey('Demand Letter', $previews);
+
+        $viewerPreviews = $this->previews($this->actingAs($this->staff('viewer'))->get(route('tokens.modal', $token))->getContent());
+        $this->assertStringContainsString('Restricted — administrators only', $viewerPreviews['Visa and passport']['html']);
+        $this->assertStringNotContainsString('<iframe', $viewerPreviews['Visa and passport']['html']);
+    }
+
+    public function test_the_popup_never_opens_a_restricted_document_by_itself(): void
+    {
+        $token = $this->visaAttestationToken();
+        $this->attach($token, $this->requirement($this->visaAttestation, 'Visa and passport'), 'worker-passport.pdf');
+
+        $previews = $this->previews($this->actingAs($this->staff('administrator'))->get(route('tokens.modal', $token))->getContent());
+
+        $this->assertNotEmpty($previews);
+        $this->assertSame([], array_filter($previews, fn (array $preview): bool => $preview['open']));
+    }
+
+    public function test_the_popup_of_a_category_without_a_checklist_names_the_category_when_nothing_is_uploaded(): void
+    {
+        $category = TokenCategory::create(['name' => 'Change Pre Worker', 'code' => 'CPW', 'is_active' => true]);
+
+        $this->actingAs($this->staff('viewer'))->get(route('tokens.modal', $this->token($category, ['required_worker_changes' => 2])))
+            ->assertOk()->assertSeeText('No Change Pre Worker document has been uploaded.');
+    }
+
     public function test_the_token_page_shows_the_read_only_list_to_other_staff_and_the_review_to_administrators(): void
     {
         $token = $this->demandLetterToken();
@@ -162,6 +202,18 @@ class TokenRequiredDocumentsTest extends TestCase
 
         $this->actingAs($viewer)->get(route('tokens.modal', $token))->assertOk()->assertSeeText('Explained why the document is not available');
         $this->actingAs($viewer)->get(route('tokens.show', $token))->assertOk()->assertSeeText('Explained why the document is not available');
+    }
+
+    /** @return array<string, array{open: bool, html: string}> The preview sections of the pop-up by title. */
+    private function previews(string $html): array
+    {
+        preg_match_all('/<details class="token-document-slot" data-document-preview([^>]*)>(.*?)<\/details>/s', $html, $sections, PREG_SET_ORDER);
+
+        return collect($sections)->mapWithKeys(function (array $section): array {
+            preg_match('/<strong class="d-block">(.*?)<\/strong>/', $section[2], $title);
+
+            return [$title[1] => ['open' => str_contains($section[1], 'open'), 'html' => $section[2]]];
+        })->all();
     }
 
     private function demandLetterToken(): Token

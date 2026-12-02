@@ -110,6 +110,9 @@ class DocumentController extends Controller
             return DB::transaction(function () use ($request, $token, $document, &$storedPath): Document {
                 $token = Token::query()->withDrafts()->whereKey($token->id)->lockForUpdate()->firstOrFail();
                 Gate::authorize('uploadDocuments', $token);
+                if ($request->user()->isAdmin() && $token->isAwaitingReceipt()) {
+                    throw ValidationException::withMessages(['token' => 'Receive this token before editing it.']);
+                }
                 $data = $request->validated();
                 $replaced = null;
                 $collectionKey = (string) Str::uuid();

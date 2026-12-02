@@ -24,6 +24,9 @@ class TokenReviewController extends Controller
 
         DB::transaction(function () use ($request, $token, $decision, $note): void {
             $token = Token::query()->lockForUpdate()->findOrFail($token->id);
+            if (! $token->isAwaitingReceipt()) {
+                throw ValidationException::withMessages(['token' => 'This token has already been received, so its review is closed.']);
+            }
             if ($decision !== 'save' && $token->isPortalLocked()) {
                 throw ValidationException::withMessages(['decision' => 'This token already has a final decision.']);
             }
@@ -38,7 +41,7 @@ class TokenReviewController extends Controller
             };
         });
 
-        return redirect()->to(route('tokens.show', $token).'#review')->with('success', match ($decision) {
+        return redirect()->to($token->staffUrl($request->user()).'#review')->with('success', match ($decision) {
             'approve' => 'Application approved. The agency can no longer change it.',
             'return' => 'Application returned for correction. The agency can now replace the documents marked missing or invalid.',
             'reject' => 'Application rejected.',

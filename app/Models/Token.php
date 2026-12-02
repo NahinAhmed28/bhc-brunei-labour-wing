@@ -237,6 +237,15 @@ class Token extends Model
                 : $this->activities()->where('event', TokenActivityEvent::Resubmitted)->exists())));
     }
 
+    /**
+     * The staff page this token belongs on. Administrators review a token that is not received yet on
+     * tokens.show and work on a received one on tokens.edit; other staff only have the details page.
+     */
+    public function staffUrl(User $user): string
+    {
+        return route($user->isAdmin() && ! $this->isAwaitingReceipt() ? 'tokens.edit' : 'tokens.show', $this);
+    }
+
     public static function randomNumber(TokenCategory $category): string
     {
         $prefix = (string) Str::of($category->code)->upper()->replaceMatches('/[^A-Z0-9]+/', '');

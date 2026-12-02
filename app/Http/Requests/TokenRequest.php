@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Token;
 use App\Models\TokenCategory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -52,16 +53,16 @@ class TokenRequest extends FormRequest
             'approved_workers' => 'nullable|integer|min:0|max:10000',
             'pre_selected' => [Rule::excludeUnless($isDemandLetterSubmission), 'nullable', 'boolean'],
             'bhc_number' => 'nullable|max:100',
-            'boesl_status' => ['required', Rule::in(\App\Models\Token::BOESL_STATUSES)],
+            'boesl_status' => ['required', Rule::in(Token::BOESL_STATUSES)],
             'boesl_date' => 'nullable|date',
             'site_visit_required' => 'nullable|boolean',
             'site_visit_date' => 'nullable|date',
             'site_visit_by' => 'nullable|max:255',
             'visa_status' => 'nullable|in:pending,processing,received,rejected',
-            'file_status' => ['nullable', Rule::in(\App\Models\Token::TOKEN_STATUSES)],
+            'file_status' => ['nullable', Rule::in(Token::TOKEN_STATUSES)],
             // A note is required when the token status is changed to rejected or returned.
             'status_note' => [
-                Rule::requiredIf(fn (): bool => in_array($this->input('file_status'), \App\Models\Token::TOKEN_STATUSES_NEEDING_NOTE, true)
+                Rule::requiredIf(fn (): bool => in_array($this->input('file_status'), Token::TOKEN_STATUSES_NEEDING_NOTE, true)
                     && $this->input('file_status') !== $this->route('token')?->file_status),
                 'nullable', 'string', 'max:2000',
             ],
