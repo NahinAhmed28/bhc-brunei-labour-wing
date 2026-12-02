@@ -36,7 +36,7 @@ return new class extends Migration
             $table->index(['token_category_id', 'is_active', 'display_order'], 'doc_requirements_category_active_order_index');
         });
 
-        (new DocumentRequirementSeeder)->run();
+        (new DocumentRequirementSeeder)->seedVisaAttestation();
     }
 
     public function down(): void

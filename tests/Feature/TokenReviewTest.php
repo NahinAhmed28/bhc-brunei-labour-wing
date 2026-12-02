@@ -93,6 +93,20 @@ class TokenReviewTest extends TestCase
         $this->assertSame(0, $token->checklistItems()->where('status', 'verified')->count());
     }
 
+    public function test_a_document_without_checkpoints_still_needs_its_check(): void
+    {
+        Storage::fake('local');
+        [, $token, $category] = $this->submittedApplication();
+        $letters = $this->requirement($category, 'Application letters');
+        $review = $this->review($category);
+        unset($review['items'][$letters->id]['status']);
+
+        $this->actingAs($this->staff('administrator'))->put(route('tokens.review.update', $token), $review)
+            ->assertSessionHasErrors(['items.'.$letters->id.'.status' => 'The document check field is required.']);
+
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'review-documents']);
+    }
+
     public function test_approving_a_verified_application_accepts_and_locks_it(): void
     {
         Storage::fake('local');

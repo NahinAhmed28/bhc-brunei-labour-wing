@@ -70,6 +70,25 @@ class ChecklistDocumentAccessTest extends TestCase
         $this->get(route('portal.tokens.documents.download', [$own->token_id, $other]))->assertNotFound();
     }
 
+    public function test_a_linked_document_opens_through_the_token_that_links_it_but_never_for_another_agency(): void
+    {
+        Storage::fake('local');
+        $verified = $this->checklistDocument(DocumentRequirement::factory()->restricted());
+        $linking = $this->checklistDocument(DocumentRequirement::factory())->token;
+        $linking->checklistItems()->update(['attested_document_id' => $verified->id]);
+        $verified->token->delete();
+        $otherAgency = Agency::create(['name' => 'Other Agency', 'is_active' => true]);
+        $otherToken = $this->checklistDocument(DocumentRequirement::factory(), $otherAgency)->token;
+
+        $this->actingAs($this->user('agency', ['agency_id' => $linking->agency_id]));
+        $this->get(route('portal.tokens.documents.preview', [$linking->id, $verified]))->assertOk();
+        $this->get(route('portal.tokens.documents.download', [$linking->id, $verified]))->assertDownload('passport.pdf');
+
+        $this->actingAs($this->user('agency', ['agency_id' => $otherAgency->id]));
+        $this->get(route('portal.tokens.documents.preview', [$linking->id, $verified]))->assertNotFound();
+        $this->get(route('portal.tokens.documents.download', [$otherToken->id, $verified]))->assertNotFound();
+    }
+
     public function test_draft_files_stay_hidden_from_staff_until_submission(): void
     {
         Storage::fake('local');

@@ -34,7 +34,7 @@ class PortalTokenTest extends TestCase
 
         $response = $this->actingAs($user)->post(route('portal.tokens.store'), [
             'company_id' => $company->id,
-            'token_category_id' => $category->id, 'demanded_workers' => 10,
+            'token_category_id' => $category->id, 'demanded_workers' => 10, 'recommended_workers' => 0,
             'demand_letter' => UploadedFile::fake()->create('signed-demand.pdf', 100, 'application/pdf'),
         ]);
 
@@ -89,7 +89,7 @@ class PortalTokenTest extends TestCase
         try {
             $this->actingAs($user)->post(route('portal.tokens.store'), [
                 'company_id' => $company->id, 'token_category_id' => $category->id,
-                'demanded_workers' => 10,
+                'demanded_workers' => 10, 'recommended_workers' => 0,
                 'demand_letter' => UploadedFile::fake()->create('letter.pdf', 10, 'application/pdf'),
             ])->assertInternalServerError();
         } finally {
@@ -126,7 +126,7 @@ class PortalTokenTest extends TestCase
         [$user, $company, $agency, $category] = $this->dependencies();
 
         $this->actingAs($user)->post(route('portal.tokens.store'), [
-            'company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => 10,
+            'company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => 10, 'recommended_workers' => 0,
             'portal_notes' => 'Workers will travel in two groups.',
         ])->assertRedirect();
 
@@ -152,7 +152,7 @@ class PortalTokenTest extends TestCase
         $chosenCompany = Company::create(['name' => 'Chosen active company', 'is_active' => true]);
 
         $this->actingAs($user)->post(route('portal.tokens.store'), [
-            'company_id' => $chosenCompany->id, 'token_category_id' => $category->id, 'demanded_workers' => 10,
+            'company_id' => $chosenCompany->id, 'token_category_id' => $category->id, 'demanded_workers' => 10, 'recommended_workers' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('tokens', ['company_id' => $chosenCompany->id, 'agency_id' => $agency->id]);
@@ -180,6 +180,7 @@ class PortalTokenTest extends TestCase
             'agency_id' => $otherAgency->id,
             'token_category_id' => $category->id,
             'demanded_workers' => 25,
+            'recommended_workers' => 1,
             'pre_selected' => true,
             'token_number' => 'FORGED',
             'received_on' => '2000-01-01',
@@ -200,7 +201,7 @@ class PortalTokenTest extends TestCase
         $this->assertDatabaseHas('tokens', [
             'id' => $token->id, 'agency_id' => $agency->id, 'company_id' => $company->id,
             'created_by' => $user->id, 'submitted_via' => 'portal', 'current_holder_id' => null,
-            'demanded_workers' => 25, 'pre_selected' => true, 'file_status' => 'pending',
+            'demanded_workers' => 25, 'pre_selected' => true, 'recommended_workers' => 1, 'file_status' => 'pending',
             'boesl_status' => 'pending', 'approved_workers' => 0, 'bhc_number' => null,
             'receipt_number' => null, 'remarks' => null, 'site_visit_required' => false,
             'cancelled_at' => null, 'received_by' => null,
@@ -223,7 +224,7 @@ class PortalTokenTest extends TestCase
         $this->assertDatabaseCount('tokens', 0);
 
         $this->post(route('portal.tokens.store'), $data + [
-            'demanded_workers' => 12, 'required_visa_attestation' => 12, 'required_worker_changes' => 12, 'pre_selected' => true,
+            'demanded_workers' => 12, 'required_visa_attestation' => 12, 'required_worker_changes' => 12, 'pre_selected' => false, 'recommended_workers' => 2,
         ])->assertRedirect();
 
         $token = Token::sole();
@@ -231,6 +232,7 @@ class PortalTokenTest extends TestCase
         foreach (array_diff(['demanded_workers', 'required_visa_attestation', 'required_worker_changes'], [$field]) as $excluded) {
             $this->assertNull($token->$excluded);
         }
+        $this->assertSame($code === 'VA' ? null : 2, $token->recommended_workers);
         $this->assertSame($code === 'DLS', $token->pre_selected);
     }
 

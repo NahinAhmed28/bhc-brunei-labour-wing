@@ -70,6 +70,7 @@
                 <table class="table mb-0">
                     <thead><tr><th class="ps-4" scope="col">Document</th><th scope="col">Rules</th><th scope="col">Status</th><th class="text-end pe-4" scope="col">Actions</th></tr></thead>
                     <tbody>
+                        @php($tokenCategory->documentRequirements->loadCount('checkpoints'))
                         @forelse($tokenCategory->documentRequirements as $requirement)
                             <tr>
                                 <td class="ps-4">
@@ -83,6 +84,11 @@
                                     @if($requirement->accepts_attested_demand_letter)<div>Attested demand letter from the portal, or a copy</div>@endif
                                     @if($requirement->requires_original_verification)<div>Originals checked at the High Commission</div>@endif
                                     @if($requirement->is_sensitive)<div>Restricted file</div>@endif
+                                    @if($requirement->per_recommended_worker)<div>One copy per recommended worker</div>@endif
+                                    @if($requirement->allows_exception)<div>Agency may explain instead of uploading</div>@endif
+                                    @if($requirement->reusable_for_company)<div>Verified company document can be reused</div>@endif
+                                    @if($requirement->provides_demand_letter)<div>Holds the demand letter</div>@endif
+                                    @if($requirement->checkpoints_count > 0)<div>{{ $requirement->checkpoints_count }} {{ \Illuminate\Support\Str::plural('checkpoint', $requirement->checkpoints_count) }} checked separately</div>@endif
                                 </td>
                                 <td><span class="status {{ $requirement->is_active ? 'status-success' : 'status-danger' }}">{{ $requirement->is_active ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="text-end pe-4 text-nowrap">

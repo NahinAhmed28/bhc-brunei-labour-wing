@@ -113,11 +113,10 @@ class TokenController extends Controller
         $token->load(['company', 'agency', 'category', 'currentHolder.role', 'creator.role', 'workers', 'transferHistories.previousHolder', 'transferHistories.newHolder', 'transferHistories.transferredBy', 'statusHistories.changedBy', 'documents']);
 
         $timeline = TokenTimelineService::forToken($token);
-        $checklistRows = collect();
         if (auth()->user()->isAdmin()) {
             $token->load('feedback.creator', 'feedback.resolver', 'paymentVerifier');
-            $checklistRows = TokenChecklistService::rows($token);
         }
+        $checklistRows = TokenChecklistService::rows($token);
 
         return view('tokens.show', compact('token', 'timeline', 'checklistRows'));
     }
@@ -146,8 +145,9 @@ class TokenController extends Controller
         $tokenDocuments = $this->latestTokenDocumentCollections($token->documents);
 
         $timeline = TokenTimelineService::forToken($token);
+        $checklistRows = TokenChecklistService::rows($token);
 
-        return view('tokens.modal', compact('token', 'tokenDocuments', 'timeline'));
+        return view('tokens.modal', compact('token', 'tokenDocuments', 'timeline', 'checklistRows'));
     }
 
     public function workersModal(Token $token): View

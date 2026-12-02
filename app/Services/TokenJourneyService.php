@@ -23,6 +23,7 @@ class TokenJourneyService
         'required_visa_attestation' => 'Required visa attestations',
         'required_worker_changes' => 'Workers requiring change',
         'pre_selected' => 'Pre selected',
+        'recommended_workers' => 'Recommended workers',
         'portal_notes' => 'Note / Description',
     ];
 

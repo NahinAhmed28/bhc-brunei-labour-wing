@@ -32,6 +32,10 @@ class DocumentRequirement extends Model
         'accepts_attested_demand_letter',
         'requires_original_verification',
         'is_sensitive',
+        'per_recommended_worker',
+        'allows_exception',
+        'reusable_for_company',
+        'provides_demand_letter',
         'display_order',
         'is_active',
     ];
@@ -46,6 +50,10 @@ class DocumentRequirement extends Model
             'accepts_attested_demand_letter' => 'boolean',
             'requires_original_verification' => 'boolean',
             'is_sensitive' => 'boolean',
+            'per_recommended_worker' => 'boolean',
+            'allows_exception' => 'boolean',
+            'reusable_for_company' => 'boolean',
+            'provides_demand_letter' => 'boolean',
             'display_order' => 'integer',
             'is_active' => 'boolean',
         ];
@@ -59,6 +67,18 @@ class DocumentRequirement extends Model
     public function checklistItems(): HasMany
     {
         return $this->hasMany(TokenChecklistItem::class);
+    }
+
+    /** The checklist lines the High Commission checks one by one inside this upload section. */
+    public function checkpoints(): HasMany
+    {
+        return $this->hasMany(DocumentCheckpoint::class)->orderBy('display_order')->orderBy('id');
+    }
+
+    /** Whether the section is reviewed line by line, its status following from its checkpoints. */
+    public function hasCheckpoints(): bool
+    {
+        return $this->checkpoints->isNotEmpty();
     }
 
     #[Scope]

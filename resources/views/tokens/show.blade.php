@@ -41,6 +41,7 @@
                             ['Token Status', \App\Models\Token::statusLabel($token->file_status)],
                             ['File Holder', $token->currentHolder?->name ?: 'Unassigned'],
                             ['Pre Selected', $token->pre_selected ? 'Yes' : 'No'],
+                            ...($token->supportsRecommendedWorkers() ? [['Recommended Workers', $token->recommended_workers ?? 'Not given']] : []),
                             ['Created By', $token->creator->name],
                         ] as [$label, $value])
                             <div class="col-sm-6 col-lg-4"><div class="detail-label">{{ $label }}</div><div class="detail-value">{{ $value }}</div></div>
@@ -57,6 +58,8 @@
 
             @if(auth()->user()->isAdmin())
                 @include('tokens.partials.review', ['token' => $token, 'checklistRows' => $checklistRows])
+            @else
+                @include('tokens.partials.required-documents', ['checklistRows' => $checklistRows, 'variant' => 'page'])
             @endif
 
             <div class="card">

@@ -31,6 +31,11 @@ class TokenCategory extends Model
         return strtoupper($this->code) === 'VA';
     }
 
+    public function supportsRecommendedWorkers(): bool
+    {
+        return ! $this->isVisaAttestation();
+    }
+
     public function isChangePreWorker(): bool
     {
         return strtoupper($this->code) === 'CPA';

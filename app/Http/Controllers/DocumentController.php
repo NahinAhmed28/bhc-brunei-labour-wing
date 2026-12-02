@@ -166,7 +166,7 @@ class DocumentController extends Controller
         $this->authorizeStaffAccess(auth()->user(), $document);
         AuditService::record('download-document', 'documents', $document);
 
-        return Storage::disk('local')->download($document->path, $document->original_name);
+        return $document->fileResponse('attachment');
     }
 
     public function preview(Request $request, Document $document): StreamedResponse
@@ -183,11 +183,7 @@ class DocumentController extends Controller
             AuditService::record('preview-document', 'documents', $document);
         }
 
-        return Storage::disk('local')->response(
-            $document->path,
-            $document->original_name,
-            ['Content-Type' => $document->mime_type, 'X-Content-Type-Options' => 'nosniff'],
-        );
+        return $document->fileResponse();
     }
 
     /**

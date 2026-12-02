@@ -299,7 +299,7 @@ class TokenJourneyTest extends TestCase
 
     private function portalPayload(Company $company, TokenCategory $category, int $workers = 10): array
     {
-        return ['company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => $workers];
+        return ['company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => $workers, 'recommended_workers' => 0];
     }
 
     private function staffPayload(Company $company, Agency $agency, TokenCategory $category, int $workers, array $overrides = []): array

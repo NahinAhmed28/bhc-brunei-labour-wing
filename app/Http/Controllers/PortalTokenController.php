@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PortalTokenRequest;
 use App\Models\Company;
 use App\Models\Document;
+use App\Models\DocumentRequirement;
 use App\Models\Token;
 use App\Models\TokenCategory;
 use App\Models\User;
@@ -278,7 +279,7 @@ class PortalTokenController extends Controller
     /** @return array<string, mixed> */
     private function demandData(PortalTokenRequest $request, ?Token $token = null): array
     {
-        $data = $request->safe()->except(['demand_letter', 'documents', 'attested_documents', 'attested_source', 'remove_documents', 'action']);
+        $data = $request->safe()->except(['demand_letter', 'action', ...PortalTokenRequest::CHECKLIST_INPUTS]);
         $user = $request->user();
         $category = TokenCategory::findOrFail($data['token_category_id'] ?? $token?->token_category_id);
         $data['token_category_id'] = $category->id;
@@ -291,7 +292,12 @@ class PortalTokenController extends Controller
         $data['demanded_workers'] = $category->isDemandLetterSubmission() ? ($data['demanded_workers'] ?? null) : null;
         $data['required_visa_attestation'] = $category->isVisaAttestation() ? ($data['required_visa_attestation'] ?? null) : null;
         $data['required_worker_changes'] = $category->isChangePreWorker() ? ($data['required_worker_changes'] ?? null) : null;
-        $data['pre_selected'] = $category->isDemandLetterSubmission() && $request->boolean('pre_selected');
+        // Recommended workers stay fixed after submission. Only DLS uses their count for pre-selected workers.
+        if ($token === null || $token->is_draft) {
+            $recommended = $category->supportsRecommendedWorkers() && isset($data['recommended_workers']) ? (int) $data['recommended_workers'] : null;
+            $data['recommended_workers'] = $recommended;
+            $data['pre_selected'] = $category->isDemandLetterSubmission() && $recommended > 0;
+        }
 
         return $data;
     }
@@ -304,17 +310,39 @@ class PortalTokenController extends Controller
         $categories = $isCorrection
             ? TokenCategory::whereKey($token->token_category_id)->get()
             : TokenCategory::where('is_active', true)->orderBy('display_order')->get();
-        $categories->load(['documentRequirements' => fn (HasMany $requirements): HasMany => $requirements->where('is_active', true)]);
+        $categories->load(['documentRequirements' => fn (HasMany $requirements): HasMany => $requirements->where('is_active', true), 'documentRequirements.checkpoints']);
 
         return [
             'token' => $token,
             'companies' => Company::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'categories' => $categories,
-            'checklistRows' => $token->exists ? TokenChecklistService::rows($token)->keyBy(fn (array $row): int => $row['requirement']->id) : collect(),
+            'checklistRows' => $token->exists ? TokenChecklistService::rows($token)->keyBy('key') : collect(),
             'attestedLetters' => TokenChecklistService::attestedDemandLetters($user, $token->exists ? $token->company_id : null),
+            'reusableDocuments' => $this->reusableDocuments($token, $user, $categories),
             'hasDemandLetter' => $token->exists && $token->documents()->whereNull('worker_id')->where('type', 'demand-letter')->exists(),
             'uploadLimits' => ['files' => (int) ini_get('max_file_uploads'), 'bytes' => $this->postMaxBytes()],
         ];
+    }
+
+    /**
+     * Verified documents the agency may reuse, by requirement id, for each section that allows it. A new
+     * application does not have its company yet, so it gets the choices for every company the agency has
+     * tokens for, and the form shows only those of the chosen company.
+     *
+     * @param  Collection<int, TokenCategory>  $categories
+     * @return Collection<int, Collection<int, Document>>
+     */
+    private function reusableDocuments(Token $token, User $user, Collection $categories): Collection
+    {
+        $companyIds = $token->exists
+            ? array_filter([$token->company_id])
+            : Token::query()->visibleToPortal($user)->whereNotNull('company_id')->distinct()->pluck('company_id')->all();
+
+        return $categories->flatMap(fn (TokenCategory $category): Collection => $category->documentRequirements)
+            ->where('reusable_for_company', true)
+            ->mapWithKeys(fn (DocumentRequirement $requirement): array => [
+                $requirement->id => TokenChecklistService::reusableDocuments($user, $requirement, $companyIds, $token),
+            ]);
     }
 
     /** post_max_size in bytes (0 when unlimited), so the form can warn before the browser sends too much. */

@@ -246,6 +246,6 @@ class PortalSubmissionLockTest extends TestCase
     /** @return array<string, int> */
     private function payload(Company $company, TokenCategory $category, int $workers = 10): array
     {
-        return ['company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => $workers];
+        return ['company_id' => $company->id, 'token_category_id' => $category->id, 'demanded_workers' => $workers, 'recommended_workers' => 0];
     }
 }

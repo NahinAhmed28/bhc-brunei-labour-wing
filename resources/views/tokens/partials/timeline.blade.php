@@ -25,21 +25,31 @@
                     @endif
                     @foreach($entry['documents'] as $change)
                         @php
-                            $documentUrl = fn (int $documentId): string => ($portal ?? false)
-                                ? route('portal.tokens.documents.download', ['token' => $change['token_id'] ?? $token->id, 'document' => $documentId])
-                                : route('documents.download', $documentId);
+                            $documentUrl = fn (?int $documentId): ?string => match (true) {
+                                $documentId === null => null,
+                                (bool) ($portal ?? false) => route('portal.tokens.documents.download', ['token' => $change['token_id'] ?? $token->id, 'document' => $documentId]),
+                                default => route('documents.download', $documentId),
+                            };
                         @endphp
                         <div class="mt-2 text-break">
                             <strong>{{ $change['label'] ?? ucwords(str_replace('-', ' ', $change['type'])) }}</strong>:
                             @if($change['removed'] ?? false)
                                 removed <a href="{{ $documentUrl($change['document_id']) }}">{{ $change['name'] }}</a>
+                            @elseif($change['exception'] ?? false)
+                                {{ $change['name'] }}
                             @elseif($change['attested'] ?? false)
                                 chose <a href="{{ $documentUrl($change['document_id']) }}">{{ $change['name'] }}</a>
                             @else
                                 {{ $change['name'] }}
-                                <a href="{{ $documentUrl($change['document_id']) }}">Version {{ $change['version'] }}</a>
-                                @if($change['replaced_version'])
-                                    (replaced <a href="{{ $documentUrl($change['replaced_document_id']) }}">version {{ $change['replaced_version'] }}</a>)
+                                @if($versionUrl = $documentUrl($change['document_id'] ?? null))
+                                    <a href="{{ $versionUrl }}">Version {{ $change['version'] }}</a>
+                                @endif
+                                @if($change['replaced_version'] ?? null)
+                                    @if($replacedUrl = $documentUrl($change['replaced_document_id'] ?? null))
+                                        (replaced <a href="{{ $replacedUrl }}">version {{ $change['replaced_version'] }}</a>)
+                                    @else
+                                        (replaced version {{ $change['replaced_version'] }})
+                                    @endif
                                 @endif
                             @endif
                         </div>

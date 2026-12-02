@@ -54,19 +54,35 @@
                         <input class="form-control @error('display_order') is-invalid @enderror" id="requirement-order" type="number" min="0" name="display_order" value="{{ old('display_order', $requirement->display_order ?? 0) }}">
                         @error('display_order')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    <div class="col-12">
+                        <label class="form-label" for="requirement-checkpoints">Checkpoints checked by the High Commission</label>
+                        <textarea class="form-control font-monospace @error('checkpoints') is-invalid @enderror" id="requirement-checkpoints" name="checkpoints" rows="5" maxlength="20000" aria-describedby="requirement-checkpoints-help" placeholder="1 | Agency demand letter&#10;2 | Company demand letter&#10;3 | Authorization letter">{{ old('checkpoints', $checkpointText) }}</textarea>
+                        @error('checkpoints')
+                            <div class="invalid-feedback">
+                                @foreach($errors->get('checkpoints') as $checkpointError)<div>{{ $checkpointError }}</div>@endforeach
+                            </div>
+                        @enderror
+                        <div class="form-text" id="requirement-checkpoints-help">Optional. One checklist line per row, written as <code>label</code> or <code>reference | label</code>. When there are checkpoints, officers check each line separately and the section's status follows from them; leave blank to check the section as a whole. Removing a line also removes its checks on applications.</div>
+                    </div>
                     @foreach([
-                        ['is_required', 'Required before the application can be submitted'],
-                        ['allows_multiple_files', 'Accept several files (for example one per worker)'],
-                        ['accepts_attested_demand_letter', 'Can be met by choosing a demand letter attested in the portal'],
-                        ['requires_original_verification', 'Originals are checked at the High Commission'],
-                        ['is_sensitive', 'Restricted file: only administrators and the owning agency can open it'],
-                        ['is_active', 'Active on this category\'s checklist'],
-                    ] as [$flag, $label])
+                        ['is_required', 'Required before the application can be submitted', null],
+                        ['allows_multiple_files', 'Accept several files (for example one per worker)', null],
+                        ['accepts_attested_demand_letter', 'Can be met by choosing a demand letter attested in the portal', null],
+                        ['requires_original_verification', 'Originals are checked at the High Commission', null],
+                        ['is_sensitive', 'Restricted file: only administrators and the owning agency can open it', null],
+                        ['per_recommended_worker', 'One upload per recommended worker', 'The agency says how many workers it recommends (up to '.\App\Models\Token::MAX_RECOMMENDED_WORKERS.') and gets one copy of this section, "Recommended Worker 1", "Recommended Worker 2", for each. Demand Letter Submission only.'],
+                        ['allows_exception', 'The agency may explain instead of uploading', 'When the document is not available, the agency can submit a written reason. Officers accept it by marking the section not applicable, or refuse it by marking it missing.'],
+                        ['reusable_for_company', 'Can reuse a verified document from an earlier application for the same company', 'The agency can pick a file the High Commission verified on one of its earlier tokens for that company instead of uploading it again. Officers check it again on the new application.'],
+                        ['provides_demand_letter', 'This section holds the demand letter', 'Its file becomes the attested demand letter agencies can choose on later applications once the token is approved, and the portal stops asking for a separate demand letter upload. Only one active document per category.'],
+                        ['is_active', 'Active on this category\'s checklist', null],
+                    ] as [$flag, $label, $help])
                         <div class="col-md-6">
                             <div class="form-check form-switch">
                                 <input type="hidden" name="{{ $flag }}" value="0">
-                                <input class="form-check-input" id="requirement-{{ $flag }}" type="checkbox" name="{{ $flag }}" value="1" @checked(old($flag, $requirement->$flag))>
+                                <input class="form-check-input @error($flag) is-invalid @enderror" id="requirement-{{ $flag }}" type="checkbox" name="{{ $flag }}" value="1" @checked(old($flag, $requirement->$flag)) @if($help) aria-describedby="requirement-{{ $flag }}-help" @endif>
                                 <label class="form-check-label" for="requirement-{{ $flag }}">{{ $label }}</label>
+                                @error($flag)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @if($help)<div class="form-text" id="requirement-{{ $flag }}-help">{{ $help }}</div>@endif
                             </div>
                         </div>
                     @endforeach

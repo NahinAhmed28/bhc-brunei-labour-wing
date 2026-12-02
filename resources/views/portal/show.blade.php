@@ -57,8 +57,12 @@
                         @if($token->isDemandLetterSubmission() || $token->isVA() || $token->isChangePreWorker())
                             <div class="col-sm-6"><dt class="detail-label">{{ $token->isVA() ? 'Number of workers' : ($token->isChangePreWorker() ? 'Workers requiring change' : 'Demanded workers') }}</dt><dd class="detail-value mb-0">{{ $token->workerQuantity() !== null ? number_format($token->workerQuantity()) : 'Not entered yet' }}</dd></div>
                         @endif
-                        @if($token->isDemandLetterSubmission())
-                            <div class="col-sm-6"><dt class="detail-label">Workers pre-selected</dt><dd class="detail-value mb-0">{{ $token->pre_selected ? 'Yes' : 'No' }}</dd></div>
+                        @if($token->supportsRecommendedWorkers())
+                            @if($token->recommended_workers !== null)
+                                <div class="col-sm-6"><dt class="detail-label">Recommended workers</dt><dd class="detail-value mb-0">{{ $token->recommendedWorkerCount() ?: 'None' }}</dd></div>
+                            @elseif($token->isDemandLetterSubmission())
+                                <div class="col-sm-6"><dt class="detail-label">Workers pre-selected</dt><dd class="detail-value mb-0">{{ $token->pre_selected ? 'Yes' : 'No' }}</dd></div>
+                            @endif
                         @endif
                     </dl>
                     @if($token->portal_notes)

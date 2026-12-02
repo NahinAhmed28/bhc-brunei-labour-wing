@@ -23,6 +23,9 @@ class Token extends Model
     /** Name of the global scope that hides portal drafts from every query that does not ask for them. */
     public const SUBMITTED_SCOPE = 'submitted';
 
+    /** A non-visa application may recommend up to this many workers, each with their own documents. */
+    public const MAX_RECOMMENDED_WORKERS = 2;
+
     protected $guarded = [];
 
     /**
@@ -174,6 +177,21 @@ class Token extends Model
         return $field === null || $this->$field === null ? null : (int) $this->$field;
     }
 
+    public function supportsRecommendedWorkers(): bool
+    {
+        return $this->category?->supportsRecommendedWorkers() ?? false;
+    }
+
+    /** How many recommended workers this application has documents for; 0 for Visa Attestation. */
+    public function recommendedWorkerCount(): int
+    {
+        if (! $this->supportsRecommendedWorkers() || $this->recommended_workers === null) {
+            return 0;
+        }
+
+        return max(0, min(self::MAX_RECOMMENDED_WORKERS, (int) $this->recommended_workers));
+    }
+
     /** When the application reached the High Commission; tokens from before drafts use their creation time. */
     public function submittedOn(): ?CarbonInterface
     {
@@ -237,6 +255,7 @@ class Token extends Model
             'boesl_date' => 'date',
             'site_visit_date' => 'date',
             'pre_selected' => 'boolean',
+            'recommended_workers' => 'integer',
             'site_visit_required' => 'boolean',
             'cancelled_at' => 'datetime',
             'received_at' => 'datetime',
