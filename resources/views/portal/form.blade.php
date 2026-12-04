@@ -281,6 +281,9 @@ document.querySelectorAll('[data-portal-demand-form]').forEach(function (form) {
     var fixedRecommended = form.querySelector('[data-fixed-recommended-workers]');
     var demandLetter = form.querySelector('[data-demand-letter-field]');
     var limitAlert = form.querySelector('[data-upload-limit-alert]');
+    var reviewList = form.querySelector('[data-review-list]');
+    var reviewTemplate = form.querySelector('[data-review-row-template]');
+    var addedReviewRows = {};
 
     var isOff = function (element) {
         return element.disabled || (typeof element.matches === 'function' && element.matches(':disabled'));
@@ -380,6 +383,24 @@ document.querySelectorAll('[data-portal-demand-form]').forEach(function (form) {
         }
     };
 
+    /**
+     * The review line of an upload row. The page lists only the rows that applied when it was loaded; a row
+     * that starts to apply later (another category, more recommended workers) gets a line from the template.
+     */
+    var reviewRowFor = function (item, applies) {
+        var key = item.dataset.checklistRequirement;
+        var review = addedReviewRows[key] || form.querySelector('[data-review-row="' + key + '"]');
+        if (review || !applies || !reviewList || !reviewTemplate) {
+            return review;
+        }
+        review = reviewTemplate.content.firstElementChild.cloneNode(true);
+        review.dataset.reviewRow = key;
+        review.querySelector('[data-review-label]').textContent = item.dataset.rowLabel;
+        addedReviewRows[key] = review;
+
+        return review;
+    };
+
     var updateSection = function (item, unused) {
         var provided = sectionProvided(item);
         var panel = item.querySelector('[data-exception-panel]');
@@ -388,11 +409,16 @@ document.querySelectorAll('[data-portal-demand-form]').forEach(function (form) {
             panel.hidden = provided.state !== 'none';
             reason.disabled = panel.hidden;
         }
-        var review = form.querySelector('[data-review-row="' + item.dataset.checklistRequirement + '"]');
+        var applies = !(item.hidden || isOff(item) || unused);
+        var review = reviewRowFor(item, applies);
         if (!review) {
             return;
         }
-        review.hidden = item.hidden || isOff(item) || !!unused;
+        review.hidden = !applies;
+        if (applies && reviewList) {
+            // Appended in checklist order, so the lines keep the numbering of the upload rows.
+            reviewList.appendChild(review);
+        }
         var text = provided.text;
         var missing = false;
         if (provided.state === 'none') {

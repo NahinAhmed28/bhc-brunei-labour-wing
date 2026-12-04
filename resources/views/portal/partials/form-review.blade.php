@@ -29,25 +29,37 @@
 @if($selectedCategory === null || $selectedCategory->documentRequirements->isEmpty())
     <p class="small text-secondary">Only the documents of the selected service category are sent.</p>
 @endif
-<ul class="list-unstyled small mb-0">
-    @foreach($formRows as $categoryId => $rows)
-        @foreach($rows as $formRow)
-            @php
-                $reviewItem = $formRow['row']['item'] ?? null;
-                $reviewRequirement = $formRow['requirement'];
-                $isDemandLetter = (bool) $reviewRequirement->provides_demand_letter;
-                $state = match (true) {
-                    $reviewItem !== null && $reviewItem->documents->isNotEmpty() => 'Already uploaded: '.$reviewItem->documents->pluck('original_name')->join(', '),
-                    $reviewItem?->attestedDocument !== null => ($reviewRequirement->reusable_for_company ? 'Reused verified file' : 'Attested demand letter chosen').' from '.$reviewItem->attestedDocument->token?->token_number,
-                    ! $isDemandLetter && ($reviewItem?->hasException() ?? false) => 'Explained why it is not available',
-                    default => null,
-                };
-                $isMissing = $state === null && ($reviewRequirement->is_required || $isDemandLetter);
-            @endphp
-            <li class="d-flex flex-wrap justify-content-between gap-2 py-2 border-bottom" data-review-row="{{ $formRow['key'] }}" @unless($formRow['shown']) hidden @endunless>
-                <span class="fw-semibold">{{ $formRow['number'] }}. {{ $formRow['label'] }}</span>
+{{-- Only the selected category's documents, and only the recommended workers chosen. --}}
+<ul class="list-unstyled small mb-0" data-review-list>
+    @foreach($formRows->get($selectedCategory?->id, []) as $formRow)
+        @continue(! $formRow['shown'])
+        @php
+            $reviewItem = $formRow['row']['item'] ?? null;
+            $reviewRequirement = $formRow['requirement'];
+            $isDemandLetter = (bool) $reviewRequirement->provides_demand_letter;
+            $state = match (true) {
+                $reviewItem !== null && $reviewItem->documents->isNotEmpty() => 'Already uploaded: '.$reviewItem->documents->pluck('original_name')->join(', '),
+                $reviewItem?->attestedDocument !== null => ($reviewRequirement->reusable_for_company ? 'Reused verified file' : 'Attested demand letter chosen').' from '.$reviewItem->attestedDocument->token?->token_number,
+                ! $isDemandLetter && ($reviewItem?->hasException() ?? false) => 'Explained why it is not available',
+                default => null,
+            };
+            $isMissing = $state === null && ($reviewRequirement->is_required || $isDemandLetter);
+        @endphp
+        {{-- The flex layout sits on the inner div: Bootstrap's d-flex is !important and would override the hidden attribute. --}}
+        <li class="py-2 border-bottom" data-review-row="{{ $formRow['key'] }}">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <span class="fw-semibold" data-review-label>{{ $formRow['number'] }}. {{ $formRow['label'] }}</span>
                 <span class="{{ $isMissing ? 'text-danger fw-semibold' : 'text-secondary' }}" data-review-state>{{ $state ?? ($isMissing ? 'Missing' : 'Not provided (optional)') }}</span>
-            </li>
-        @endforeach
+            </div>
+        </li>
     @endforeach
 </ul>
+{{-- The form script adds a line from this when another category or more recommended workers are chosen. --}}
+<template data-review-row-template>
+    <li class="py-2 border-bottom" data-review-row>
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <span class="fw-semibold" data-review-label></span>
+            <span data-review-state></span>
+        </div>
+    </li>
+</template>

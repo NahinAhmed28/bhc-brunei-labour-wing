@@ -65,7 +65,7 @@
     };
 @endphp
 <fieldset class="border rounded-3 p-3 mb-3{{ $messages->isNotEmpty() ? ' border-danger' : '' }}" id="{{ $fieldId }}" data-checklist-requirement="{{ $key }}"
-    data-row-label="{{ $label }}" data-required="{{ $isRequired ? 1 : 0 }}" data-server-provided="{{ $serverProvided }}" data-server-state="{{ $serverState }}"
+    data-row-label="{{ $number }}. {{ $label }}" data-required="{{ $isRequired ? 1 : 0 }}" data-server-provided="{{ $serverProvided }}" data-server-state="{{ $serverState }}"
     @if($requirement->required_above_workers !== null) data-required-above-workers="{{ $requirement->required_above_workers }}" @endif
     @if($slot > 0) data-recommended-slot="{{ $slot }}" @endif
     @if($hasRemovableFiles) data-removable-files @endif

@@ -341,7 +341,34 @@ class PortalDemandLetterChecklistTest extends TestCase
             ->getContent();
 
         $this->assertStringContainsString('data-server-provided="explained" data-server-state="Explained why it is not available"', $this->rowTag($content, (string) $wages->id));
-        $this->assertMatchesRegularExpression('/data-review-row="'.$wages->id.'"[^>]*>\s*<span[^>]*>[^<]*<\/span>\s*<span class="text-secondary" data-review-state>Explained why it is not available<\/span>/', $content);
+        $this->assertMatchesRegularExpression('/data-review-row="'.$wages->id.'"[^>]*>\s*<div[^>]*>\s*<span[^>]*>[^<]*<\/span>\s*<span class="text-secondary" data-review-state>Explained why it is not available<\/span>/', $content);
+    }
+
+    public function test_the_review_lists_only_the_selected_categorys_documents_and_chosen_recommended_workers(): void
+    {
+        $other = TokenCategory::create(['name' => 'Other service', 'code' => 'O', 'is_active' => true]);
+        (new DocumentRequirementSeeder)->seedStandardChecklists();
+        $otherLetters = $other->documentRequirements()->where('name', 'Demand letters and authorization')->sole();
+        $worker = $this->requirement('Recommended worker');
+
+        $content = $this->actingAs($this->portal)->withSession(['_old_input' => ['token_category_id' => $this->category->id, 'recommended_workers' => 1]])
+            ->get(route('portal.tokens.create'))->assertOk()->getContent();
+
+        $reviewRows = preg_match_all('/<li [^>]*data-review-row="([^"]+)"/', $content, $matches) ? $matches[1] : [];
+        $expected = $this->category->documentRequirements->flatMap(fn (DocumentRequirement $requirement): array => $requirement->per_recommended_worker ? [$requirement->id.'-1'] : [(string) $requirement->id])->all();
+        $this->assertSame($expected, $reviewRows);
+        $this->assertNotContains((string) $otherLetters->id, $reviewRows);
+        $this->assertNotContains($worker->id.'-2', $reviewRows);
+        $this->assertSame(1, substr_count($content, '1. Demand letters and authorization</span>'));
+        $this->assertDoesNotMatchRegularExpression('/<[^>]*class="[^"]*\bd-(flex|block|grid|inline[\w-]*)\b[^"]*"[^>]*\shidden[\s>]/', $content, 'Bootstrap display utilities override the hidden attribute');
+    }
+
+    public function test_the_review_lists_no_documents_before_a_category_is_chosen(): void
+    {
+        $content = $this->actingAs($this->portal)->get(route('portal.tokens.create'))->assertOk()->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/<li [^>]*data-review-row="/', $content);
+        $this->assertStringContainsString('<template data-review-row-template>', $content);
     }
 
     public function test_recommended_worker_sections_are_visible_and_enabled_without_javascript(): void

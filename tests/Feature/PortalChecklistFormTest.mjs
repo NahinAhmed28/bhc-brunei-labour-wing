@@ -85,13 +85,27 @@ const checklistRow = ({key, dataset = {}, required = '1', serverProvided = 'none
     return {row, fileInput, reason, panel, review, reviewState, linkSelect, notice, controls, removeBox};
 };
 
-const createChecklistForm = ({category = '7', workers = '', files = [], maxFileUploads = '20', recommended = null, fixedRecommended = null, holdsDemandLetter = '0', rows = []} = {}) => {
+/** A review line made from the template, as the script adds it for a row the page did not list. */
+const templateReviewRow = () => {
+    const label = element({textContent: ''});
+    const state = element({textContent: '', className: ''});
+
+    return element({label, state}, {'[data-review-label]': [label], '[data-review-state]': [state]});
+};
+
+/**
+ * $rows are listed on the review when the page loads; $otherRows (category 9) and $laterRows (category 7)
+ * are not, so the script has to add their review lines from the template.
+ */
+const createChecklistForm = ({category = '7', workers = '', files = [], maxFileUploads = '20', recommended = null, fixedRecommended = null, holdsDemandLetter = '0', rows = [], laterRows = [], otherRows = []} = {}) => {
     const workerInput = element({value: workers, type: 'number'});
     const belowThreshold = element({dataset: {checklistRequirement: '3', requiredAboveWorkers: '5'}});
     const visaGroup = element({dataset: {checklistCategory: '7', workerField: 'required_visa_attestation'}}, {
-        '[data-checklist-requirement]': [belowThreshold, ...rows.map((row) => row.row)],
+        '[data-checklist-requirement]': [belowThreshold, ...rows.map((row) => row.row), ...laterRows.map((row) => row.row)],
     });
-    const otherGroup = element({dataset: {checklistCategory: '9', workerField: ''}}, {'[data-checklist-requirement]': []});
+    const otherGroup = element({dataset: {checklistCategory: '9', workerField: ''}}, {'[data-checklist-requirement]': otherRows.map((row) => row.row)});
+    const reviewList = element({children: [], appendChild(child) { this.children = this.children.filter((existing) => existing !== child).concat(child); }});
+    const reviewTemplate = element({content: {firstElementChild: {cloneNode: templateReviewRow}}});
     const uploadPanel = element();
     const letterPanel = element();
     const letterSelect = element({dataset: {attestedFor: 'portal', requiredWhenActive: '1'}, closest: () => letterPanel, options: [], value: ''});
@@ -123,7 +137,9 @@ const createChecklistForm = ({category = '7', workers = '', files = [], maxFileU
         '[data-checklist-category]': [visaGroup, otherGroup],
         '[data-attested-choice]': [attestedChoice],
         '[data-attested-select]': [letterSelect],
-        'input[type="file"]': [...fileInputs, ...rows.map((row) => row.fileInput)],
+        'input[type="file"]': [...fileInputs, ...[...rows, ...laterRows, ...otherRows].map((row) => row.fileInput)],
+        '[data-review-list]': [reviewList],
+        '[data-review-row-template]': [reviewTemplate],
     };
     if (recommendedInput) {
         selectors['[data-recommended-workers]'] = [recommendedInput];
@@ -146,8 +162,34 @@ const createChecklistForm = ({category = '7', workers = '', files = [], maxFileU
     };
     const change = () => form.listeners.get('change')({target: {}});
 
-    return {form, categorySelect, card, noChecklist, visaGroup, otherGroup, belowThreshold, workerInput, attestedChoice, source, letterSelect, copyInput, letterPanel, uploadPanel, limitAlert, submit, change, recommendedInput, demandLetter, demandLetterInput};
+    return {form, categorySelect, card, noChecklist, visaGroup, otherGroup, belowThreshold, workerInput, attestedChoice, source, letterSelect, copyInput, letterPanel, uploadPanel, limitAlert, submit, change, recommendedInput, demandLetter, demandLetterInput, reviewList};
 };
+
+test('the review lists only the selected category, adding lines for another category or more recommended workers', () => {
+    const letters = checklistRow({key: '1', dataset: {rowLabel: '1. Demand letters and authorization'}});
+    const worker = checklistRow({key: '11-1', dataset: {recommendedSlot: '1', rowLabel: '11. Recommended Worker 1'}});
+    const otherLetters = checklistRow({key: '21', dataset: {rowLabel: '1. Application letters'}});
+    const form = createChecklistForm({recommended: '0', rows: [letters], laterRows: [worker], otherRows: [otherLetters]});
+    const listed = () => form.reviewList.children.filter((line) => !line.hidden).map((line) => line.label?.textContent ?? line.dataset.reviewRow ?? 'server line');
+
+    assert.deepEqual(listed(), ['server line'], 'only the selected category is listed, with no recommended worker');
+
+    form.recommendedInput.value = '1';
+    form.recommendedInput.listeners.get('change')();
+    assert.deepEqual(listed(), ['server line', '11. Recommended Worker 1']);
+    const workerLine = form.reviewList.children.at(-1);
+    assert.equal(workerLine.dataset.reviewRow, '11-1');
+    assert.equal(workerLine.state.textContent, 'Missing');
+
+    form.categorySelect.value = '9';
+    form.categorySelect.listeners.get('change')();
+    assert.deepEqual(listed(), ['1. Application letters']);
+    assert.equal(letters.review.hidden, true);
+
+    form.categorySelect.value = '7';
+    form.categorySelect.listeners.get('change')();
+    assert.deepEqual(listed(), ['server line', '11. Recommended Worker 1'], 'switching back reuses the lines in checklist order');
+});
 
 test('only the selected category shows its required documents', () => {
     const form = createChecklistForm({category: '7'});
